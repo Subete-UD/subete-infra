@@ -1,5 +1,23 @@
 # trip-forge-infra
 
+## Clúster completo en local
+
+Desde PowerShell con Docker Desktop y Git, ejecuta:
+
+```powershell
+.\iniciar-cluster.ps1
+```
+
+El script actualiza los cinco repositorios de código y contratos en carpetas hermanas, crea credenciales locales en `.env.cluster` y construye las seis APIs, el emisor y KrakenD. MongoDB y las dos instancias de PostgreSQL usan imágenes oficiales y volúmenes propios del proyecto `subete-local`. KrakenD atiende en `http://127.0.0.1:8080`. Para detener el clúster y conservar los datos:
+
+```powershell
+docker compose --env-file .env.cluster -f compose.cluster.yaml down
+```
+
+Las operaciones de Reservas usan permisos locales `reservas:leer` y `reservas:escribir` porque sus contratos solo declaran Bearer. La prueba de puntaje sigue pendiente de alinear la paginación entre Reservas y Reputación.
+
+## Entorno del grupo A
+
 Repositorio de entrada del grupo A (Súbete, Rutas y conductores). Levanta todos los servicios en local y prueba la demostración de punta a punta. El código vive en dos repositorios:
 
 | Repo | Qué es | Mantiene |
