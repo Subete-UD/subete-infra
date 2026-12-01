@@ -1,7 +1,7 @@
 /*
  * Genera una colección Postman específica para las APIs de Rutas.
  * No usa el gateway: llama directo a rutas-crud:8081 y rutas-mid:8082 con
- * X-Cluster-Secret. Para el gateway está la colección trip-forge-gateway.
+ * X-Gateway-Secret. Para el gateway está la colección trip-forge-gateway.
  *
  * Uso: node generar-coleccion-rutas.mjs
  */
@@ -18,7 +18,7 @@ const arg = (nombre, defecto) => {
 const salida = path.resolve(arg("--salida", path.join(AQUI, "trip-forge-rutas.postman_collection.json")));
 const entornoPath = path.resolve(arg("--entorno", path.join(AQUI, "trip-forge-rutas-local.postman_environment.json")));
 
-const SECRETO = { key: "X-Cluster-Secret", value: "{{clusterSecret}}", type: "text" };
+const SECRETO = { key: "X-Gateway-Secret", value: "{{clusterSecret}}", type: "text" };
 const USUARIO = { key: "X-Usuario-Id", value: "{{usuarioId}}", type: "text" };
 const CONTENT_TYPE = { key: "Content-Type", value: "application/json", type: "text" };
 
@@ -68,7 +68,7 @@ const preRequest = [
 const testCollection = [
   "pm.test('El servicio respondió', () => pm.expect(pm.response.code).to.be.a('number'));",
   "if (pm.response.code === 401) {",
-  "  console.warn('401: revisa X-Cluster-Secret y X-Usuario-Id.');",
+  "  console.warn('401: revisa X-Gateway-Secret y X-Usuario-Id.');",
   "}",
 ];
 
@@ -92,7 +92,7 @@ const coleccion = {
       "### Qué incluye",
       "- Las 7 operaciones del CRUD (8 peticiones: dos variantes de creación): salud, listado, creación manual, creación con `generarTrazado`, detalle, edición, cupos y cierre.",
       "- Las 4 operaciones del MID: salud, trazado con openrouteservice, búsqueda de rutas compatibles y panel del conductor.",
-      "- Dos comprobaciones negativas para verificar `X-Cluster-Secret`.",
+      "- Dos comprobaciones negativas para verificar `X-Gateway-Secret`.",
       "",
       "### Cómo usarla",
       "1. Importa esta colección y `trip-forge-rutas-local.postman_environment.json`.",
@@ -146,7 +146,7 @@ const coleccion = {
     },
     {
       name: "01. CRUD directo (8081)",
-      description: "Operaciones del CRUD con `X-Cluster-Secret`. Las escrituras usan `X-Usuario-Id`.",
+      description: "Operaciones del CRUD con `X-Gateway-Secret`. Las escrituras usan `X-Usuario-Id`.",
       item: [
         item({
           nombre: "GET /rutas — Listar",
@@ -274,7 +274,7 @@ const coleccion = {
     },
     {
       name: "02. MID directo (8082)",
-      description: "Búsqueda, panel y generación de trazados. El MID exige `X-Cluster-Secret`.",
+      description: "Búsqueda, panel y generación de trazados. El MID exige `X-Gateway-Secret`.",
       item: [
         item({
           nombre: "POST /interno/trazados — openrouteservice",
@@ -319,10 +319,10 @@ const coleccion = {
     },
     {
       name: "99. Comprobaciones",
-      description: "Sin `X-Cluster-Secret`, ambos servicios deben rechazar la petición con 401.",
+      description: "Sin `X-Gateway-Secret`, ambos servicios deben rechazar la petición con 401.",
       item: [
         item({
-          nombre: "GET /rutas sin X-Cluster-Secret — 401",
+          nombre: "GET /rutas sin X-Gateway-Secret — 401",
           metodo: "GET",
           base: "crud",
           ruta: ["rutas"],
@@ -330,7 +330,7 @@ const coleccion = {
           tests: ['pm.test("CRUD rechaza sin secreto", () => pm.response.to.have.status(401));'],
         }),
         item({
-          nombre: "GET /rutas/compatibles sin X-Cluster-Secret — 401",
+          nombre: "GET /rutas/compatibles sin X-Gateway-Secret — 401",
           metodo: "GET",
           base: "mid",
           ruta: ["rutas", "compatibles"],

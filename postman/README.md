@@ -1,9 +1,10 @@
 # Colecciones Postman — Clúster Súbete
 
-Dos colecciones complementarias:
+Tres colecciones complementarias:
 
 1. **Gateway completo**: todas las rutas posibles de KrakenD, las seis APIs, el emisor de tokens y los alias locales.
 2. **Rutas directas**: solo `rutas-crud` y `rutas-mid`, llamados directo en `8081`/`8082`, para depurar los servicios sin gateway (incluye openrouteservice).
+3. **Rutas en AWS**: las mismas APIs de Rutas contra las tareas de ECS, sin gateway y con el secreto compartido del despliegue.
 
 | Archivo | Qué es |
 | --- | --- |
@@ -11,6 +12,7 @@ Dos colecciones complementarias:
 | `trip-forge-gateway-local.postman_environment.json` | Entorno del gateway local (`http://127.0.0.1:8080`) |
 | `trip-forge-rutas.postman_collection.json` | Colección directa de Rutas: CRUD + MID |
 | `trip-forge-rutas-local.postman_environment.json` | Entorno de Rutas directas (`crudUrl`, `midUrl`, secreto) |
+| `trip-forge-rutas-aws.postman_collection.json` | Colección directa de Rutas en AWS ECS: CRUD + MID |
 | `RUTAS.md` | Inventario generado de todas las rutas del gateway |
 | `generar-coleccion.mjs` / `verificar-coleccion.mjs` | Generan y validan la colección del gateway |
 | `generar-coleccion-rutas.mjs` / `verificar-coleccion-rutas.mjs` | Generan y validan la colección directa de Rutas |
@@ -55,7 +57,7 @@ Para el gateway desplegado en Azure, cambia `gatewayUrl` en el entorno por su UR
 
 ## Colección de Rutas (directa)
 
-Sirve para probar **solo** `rutas-crud` y `rutas-mid` sin pasar por KrakenD. Usa `X-Cluster-Secret`, no JWT.
+Sirve para probar **solo** `rutas-crud` y `rutas-mid` sin pasar por KrakenD. Usa `X-Gateway-Secret`, no JWT.
 
 1. Importa `trip-forge-rutas.postman_collection.json` y `trip-forge-rutas-local.postman_environment.json`.
 2. Selecciona el entorno **Súbete — Rutas directas**.
@@ -67,9 +69,26 @@ Incluye **14 peticiones**:
 - `00. Salud`: `GET /health` del CRUD y del MID.
 - `01. CRUD directo`: listar, crear con trazado manual, crear con `generarTrazado`, detalle, editar, ajustar cupos y cerrar. Las creaciones capturan `{{rutaId}}` y `{{rutaIdPropia}}`.
 - `02. MID directo`: `POST /interno/trazados`, búsqueda de rutas compatibles y panel del conductor.
-- `99. Comprobaciones`: dos `401` sin `X-Cluster-Secret`.
+- `99. Comprobaciones`: dos `401` sin `X-Gateway-Secret`.
 
 `crudUrl` y `midUrl` apuntan a `http://127.0.0.1:8081` y `http://127.0.0.1:8082`. La creación con `generarTrazado: true` necesita `ORS_API_KEY` en el MID; sin clave responde `503` y es el resultado esperado.
+
+## Colección de Rutas en AWS (ECS)
+
+Pruebas directas de `rutas-crud` y `rutas-mid` contra las tareas de ECS, sin gateway ni JWT. Usa `X-Gateway-Secret`.
+
+1. Importa `trip-forge-rutas-aws.postman_collection.json`.
+2. Crea un entorno privado con `awsCrudUrl` y `awsMidUrl` (URLs HTTPS de ECS, sin barra final) y `awsClusterSecret` con el valor de `CLUSTER_SECRET` del despliegue.
+3. Selecciona ese entorno y ejecuta las carpetas en orden: `00. Salud` → `01. Rutas CRUD` → `02. Rutas MID` → `99. Comprobaciones`.
+
+Incluye **16 peticiones**:
+
+- `00. Salud`: health del CRUD y del MID (públicas).
+- `01. Rutas CRUD`: listar, crear con trazado manual, crear con `generarTrazado`, detalle, editar, ajustar cupos y cerrar. `POST /rutas` guarda `rutaId`, `rutaIdPropia` y `rutaIdCupos`; el resto del flujo los usa.
+- `02. Rutas MID`: rutas compatibles, panel del conductor y `POST /interno/trazados`.
+- `99. Comprobaciones`: cuatro `401` sin `X-Gateway-Secret` (listado, compatibles, creación y panel).
+
+`conductorId` y `usuarioId` vienen en `usr-01`; cámbialos si el despliegue usa otros. La creación con `generarTrazado` necesita `ORS_API_KEY` en el MID y el panel depende del servicio de reputación. Las fechas se calculan en el pre-request de la colección.
 
 ## Variables del entorno
 
@@ -117,7 +136,7 @@ $body = @{
   destino = @{ type = 'Point'; coordinates = @(-74.0415, 4.7012) }
 } | ConvertTo-Json -Depth 5
 Invoke-RestMethod -Uri 'http://127.0.0.1:8082/interno/trazados' `
-  -Method Post -Headers @{ 'X-Cluster-Secret' = $secret } `
+  -Method Post -Headers @{ 'X-Gateway-Secret' = $secret } `
   -ContentType 'application/json' -Body $body
 ```
 
@@ -186,7 +205,7 @@ Si se agrega un contrato o una operación, vuelve a ejecutar los generadores y r
 ## Notas
 
 - Los alias de **07. Alias directos** solo existen con la configuración local (`--runtime`). En la configuración base del gateway hay que usar la ruta prefijada equivalente; por eso cada alias describe su ruta canónica.
-- El gateway inyecta `X-Cluster-Secret` hacia Rutas y `X-Gateway-Secret` hacia Perfiles y Reservas. La colección **no** envía esos secretos: los pone el gateway.
+- El gateway inyecta `X-Gateway-Secret` hacia Rutas, Perfiles y Reservas. La colección **no** envía esos secretos: los pone el gateway.
 - En Rutas, el gateway deriva `X-Usuario-Id` del `sub` del JWT. La cabecera `X-Usuario-Id` de la colección es solo una ayuda para pruebas directas; si el token es de otro usuario, el gateway manda el valor del token.
 - Los tokens duran 5 minutos. Si empiezas a recibir 401, vuelve a ejecutar `POST /token`.
 - Al ejecutar `POST /rutas`, `POST /perfiles` o `POST /reservas` se crean datos reales en las bases locales. Usa `SEED_FORCE=1` o limpia los volúmenes si necesitas reiniciar la demostración.
