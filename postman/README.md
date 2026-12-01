@@ -55,7 +55,7 @@ Para el gateway desplegado en Azure, cambia `gatewayUrl` en el entorno por su UR
 
 ## Colección de Rutas (directa)
 
-Sirve para probar **solo** `rutas-crud` y `rutas-mid` sin pasar por KrakenD. Usa `X-Cluster-Secret`, no JWT.
+Sirve para probar **solo** `rutas-crud` y `rutas-mid` sin pasar por KrakenD. Usa `X-Gateway-Secret`, no JWT.
 
 1. Importa `trip-forge-rutas.postman_collection.json` y `trip-forge-rutas-local.postman_environment.json`.
 2. Selecciona el entorno **Súbete — Rutas directas**.
@@ -67,7 +67,7 @@ Incluye **14 peticiones**:
 - `00. Salud`: `GET /health` del CRUD y del MID.
 - `01. CRUD directo`: listar, crear con trazado manual, crear con `generarTrazado`, detalle, editar, ajustar cupos y cerrar. Las creaciones capturan `{{rutaId}}` y `{{rutaIdPropia}}`.
 - `02. MID directo`: `POST /interno/trazados`, búsqueda de rutas compatibles y panel del conductor.
-- `99. Comprobaciones`: dos `401` sin `X-Cluster-Secret`.
+- `99. Comprobaciones`: dos `401` sin `X-Gateway-Secret`.
 
 `crudUrl` y `midUrl` apuntan a `http://127.0.0.1:8081` y `http://127.0.0.1:8082`. La creación con `generarTrazado: true` necesita `ORS_API_KEY` en el MID; sin clave responde `503` y es el resultado esperado.
 
@@ -117,7 +117,7 @@ $body = @{
   destino = @{ type = 'Point'; coordinates = @(-74.0415, 4.7012) }
 } | ConvertTo-Json -Depth 5
 Invoke-RestMethod -Uri 'http://127.0.0.1:8082/interno/trazados' `
-  -Method Post -Headers @{ 'X-Cluster-Secret' = $secret } `
+  -Method Post -Headers @{ 'X-Gateway-Secret' = $secret } `
   -ContentType 'application/json' -Body $body
 ```
 
@@ -186,7 +186,7 @@ Si se agrega un contrato o una operación, vuelve a ejecutar los generadores y r
 ## Notas
 
 - Los alias de **07. Alias directos** solo existen con la configuración local (`--runtime`). En la configuración base del gateway hay que usar la ruta prefijada equivalente; por eso cada alias describe su ruta canónica.
-- El gateway inyecta `X-Cluster-Secret` hacia Rutas y `X-Gateway-Secret` hacia Perfiles y Reservas. La colección **no** envía esos secretos: los pone el gateway.
+- El gateway inyecta `X-Gateway-Secret` hacia Rutas, Perfiles y Reservas. La colección **no** envía esos secretos: los pone el gateway.
 - En Rutas, el gateway deriva `X-Usuario-Id` del `sub` del JWT. La cabecera `X-Usuario-Id` de la colección es solo una ayuda para pruebas directas; si el token es de otro usuario, el gateway manda el valor del token.
 - Los tokens duran 5 minutos. Si empiezas a recibir 401, vuelve a ejecutar `POST /token`.
 - Al ejecutar `POST /rutas`, `POST /perfiles` o `POST /reservas` se crean datos reales en las bases locales. Usa `SEED_FORCE=1` o limpia los volúmenes si necesitas reiniciar la demostración.

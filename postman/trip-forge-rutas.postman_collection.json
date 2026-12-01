@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "c7a1d2e3-4f50-4612-8b9c-0d1e2f3a4b50",
     "name": "Súbete — Rutas CRUD y MID (directo)",
-    "description": "Colección específica de las APIs de **Rutas**. Llama directo a `rutas-crud` (`8081`) y `rutas-mid` (`8082`), sin pasar por KrakenD.\n\n### Qué incluye\n- Las 7 operaciones del CRUD (8 peticiones: dos variantes de creación): salud, listado, creación manual, creación con `generarTrazado`, detalle, edición, cupos y cierre.\n- Las 4 operaciones del MID: salud, trazado con openrouteservice, búsqueda de rutas compatibles y panel del conductor.\n- Dos comprobaciones negativas para verificar `X-Cluster-Secret`.\n\n### Cómo usarla\n1. Importa esta colección y `trip-forge-rutas-local.postman_environment.json`.\n2. Cambia `clusterSecret` por el valor de `CLUSTER_SECRET` de tu `.env.cluster`.\n3. Ejecuta `00. Salud` y luego `01. CRUD directo` / `02. MID directo`.\n4. Para `POST /rutas` con `generarTrazado: true` el MID necesita `ORS_API_KEY`; sin clave responde 503 y el CRUD también.\n\nLa colección del gateway completo es `trip-forge-gateway.postman_collection.json`. Esta colección no usa tokens JWT.",
+    "description": "Colección específica de las APIs de **Rutas**. Llama directo a `rutas-crud` (`8081`) y `rutas-mid` (`8082`), sin pasar por KrakenD.\n\n### Qué incluye\n- Las 7 operaciones del CRUD (8 peticiones: dos variantes de creación): salud, listado, creación manual, creación con `generarTrazado`, detalle, edición, cupos y cierre.\n- Las 4 operaciones del MID: salud, trazado con openrouteservice, búsqueda de rutas compatibles y panel del conductor.\n- Dos comprobaciones negativas para verificar `X-Gateway-Secret`.\n\n### Cómo usarla\n1. Importa esta colección y `trip-forge-rutas-local.postman_environment.json`.\n2. Cambia `clusterSecret` por el valor de `CLUSTER_SECRET` de tu `.env.cluster`.\n3. Ejecuta `00. Salud` y luego `01. CRUD directo` / `02. MID directo`.\n4. Para `POST /rutas` con `generarTrazado: true` el MID necesita `ORS_API_KEY`; sin clave responde 503 y el CRUD también.\n\nLa colección del gateway completo es `trip-forge-gateway.postman_collection.json`. Esta colección no usa tokens JWT.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -33,7 +33,7 @@
         "exec": [
           "pm.test('El servicio respondió', () => pm.expect(pm.response.code).to.be.a('number'));",
           "if (pm.response.code === 401) {",
-          "  console.warn('401: revisa X-Cluster-Secret y X-Usuario-Id.');",
+          "  console.warn('401: revisa X-Gateway-Secret y X-Usuario-Id.');",
           "}"
         ]
       }
@@ -163,7 +163,7 @@
     },
     {
       "name": "01. CRUD directo (8081)",
-      "description": "Operaciones del CRUD con `X-Cluster-Secret`. Las escrituras usan `X-Usuario-Id`.",
+      "description": "Operaciones del CRUD con `X-Gateway-Secret`. Las escrituras usan `X-Usuario-Id`.",
       "item": [
         {
           "name": "GET /rutas — Listar",
@@ -184,7 +184,7 @@
             "method": "GET",
             "header": [
               {
-                "key": "X-Cluster-Secret",
+                "key": "X-Gateway-Secret",
                 "value": "{{clusterSecret}}",
                 "type": "text"
               }
@@ -259,7 +259,7 @@
             "method": "POST",
             "header": [
               {
-                "key": "X-Cluster-Secret",
+                "key": "X-Gateway-Secret",
                 "value": "{{clusterSecret}}",
                 "type": "text"
               },
@@ -320,7 +320,7 @@
             "method": "POST",
             "header": [
               {
-                "key": "X-Cluster-Secret",
+                "key": "X-Gateway-Secret",
                 "value": "{{clusterSecret}}",
                 "type": "text"
               },
@@ -374,7 +374,7 @@
             "method": "GET",
             "header": [
               {
-                "key": "X-Cluster-Secret",
+                "key": "X-Gateway-Secret",
                 "value": "{{clusterSecret}}",
                 "type": "text"
               }
@@ -410,7 +410,7 @@
             "method": "PUT",
             "header": [
               {
-                "key": "X-Cluster-Secret",
+                "key": "X-Gateway-Secret",
                 "value": "{{clusterSecret}}",
                 "type": "text"
               },
@@ -465,7 +465,7 @@
             "method": "PATCH",
             "header": [
               {
-                "key": "X-Cluster-Secret",
+                "key": "X-Gateway-Secret",
                 "value": "{{clusterSecret}}",
                 "type": "text"
               },
@@ -516,7 +516,7 @@
             "method": "DELETE",
             "header": [
               {
-                "key": "X-Cluster-Secret",
+                "key": "X-Gateway-Secret",
                 "value": "{{clusterSecret}}",
                 "type": "text"
               },
@@ -544,7 +544,7 @@
     },
     {
       "name": "02. MID directo (8082)",
-      "description": "Búsqueda, panel y generación de trazados. El MID exige `X-Cluster-Secret`.",
+      "description": "Búsqueda, panel y generación de trazados. El MID exige `X-Gateway-Secret`.",
       "item": [
         {
           "name": "POST /interno/trazados — openrouteservice",
@@ -563,7 +563,7 @@
             "method": "POST",
             "header": [
               {
-                "key": "X-Cluster-Secret",
+                "key": "X-Gateway-Secret",
                 "value": "{{clusterSecret}}",
                 "type": "text"
               },
@@ -613,7 +613,7 @@
             "method": "GET",
             "header": [
               {
-                "key": "X-Cluster-Secret",
+                "key": "X-Gateway-Secret",
                 "value": "{{clusterSecret}}",
                 "type": "text"
               }
@@ -674,7 +674,7 @@
             "method": "GET",
             "header": [
               {
-                "key": "X-Cluster-Secret",
+                "key": "X-Gateway-Secret",
                 "value": "{{clusterSecret}}",
                 "type": "text"
               }
@@ -698,10 +698,10 @@
     },
     {
       "name": "99. Comprobaciones",
-      "description": "Sin `X-Cluster-Secret`, ambos servicios deben rechazar la petición con 401.",
+      "description": "Sin `X-Gateway-Secret`, ambos servicios deben rechazar la petición con 401.",
       "item": [
         {
-          "name": "GET /rutas sin X-Cluster-Secret — 401",
+          "name": "GET /rutas sin X-Gateway-Secret — 401",
           "event": [
             {
               "listen": "test",
@@ -730,7 +730,7 @@
           }
         },
         {
-          "name": "GET /rutas/compatibles sin X-Cluster-Secret — 401",
+          "name": "GET /rutas/compatibles sin X-Gateway-Secret — 401",
           "event": [
             {
               "listen": "test",

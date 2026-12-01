@@ -147,7 +147,7 @@
             "method": "GET",
             "header": [
               {
-                "key": "X-Cluster-Secret",
+                "key": "X-Gateway-Secret",
                 "value": "{{awsClusterSecret}}",
                 "type": "text"
               }
@@ -216,7 +216,7 @@
             "method": "GET",
             "header": [
               {
-                "key": "X-Cluster-Secret",
+                "key": "X-Gateway-Secret",
                 "value": "{{awsClusterSecret}}",
                 "type": "text"
               }
@@ -282,7 +282,7 @@
             "method": "GET",
             "header": [
               {
-                "key": "X-Cluster-Secret",
+                "key": "X-Gateway-Secret",
                 "value": "{{awsClusterSecret}}",
                 "type": "text"
               }
@@ -318,7 +318,7 @@
             "method": "GET",
             "header": [
               {
-                "key": "X-Cluster-Secret",
+                "key": "X-Gateway-Secret",
                 "value": "{{awsClusterSecret}}",
                 "type": "text"
               }
@@ -356,7 +356,7 @@
             "method": "POST",
             "header": [
               {
-                "key": "X-Cluster-Secret",
+                "key": "X-Gateway-Secret",
                 "value": "{{awsClusterSecret}}",
                 "type": "text"
               },
@@ -395,7 +395,7 @@
       "name": "99. Comprobaciones",
       "item": [
         {
-          "name": "GET /rutas sin X-Cluster-Secret — 401",
+          "name": "GET /rutas sin X-Gateway-Secret — 401",
           "event": [
             {
               "listen": "test",
@@ -420,11 +420,11 @@
               ],
               "query": []
             },
-            "description": "Confirma que una consulta directa sin X-Cluster-Secret devuelve HTTP 401."
+            "description": "Confirma que una consulta directa sin X-Gateway-Secret devuelve HTTP 401."
           }
         },
         {
-          "name": "GET /rutas/compatibles sin X-Cluster-Secret — 401",
+          "name": "GET /rutas/compatibles sin X-Gateway-Secret — 401",
           "event": [
             {
               "listen": "test",
@@ -475,7 +475,7 @@
                 }
               ]
             },
-            "description": "Confirma que una consulta directa sin X-Cluster-Secret devuelve HTTP 401."
+            "description": "Confirma que una consulta directa sin X-Gateway-Secret devuelve HTTP 401."
           }
         }
       ]
