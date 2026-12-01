@@ -1,0 +1,14 @@
+{
+  "name": "trip-forge-postman",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Genera y valida la colección Postman del gateway del clúster Súbete.",
+  "scripts": {
+    "generar": "node generar-coleccion.mjs",
+    "verificar": "node verificar-coleccion.mjs"
+  },
+  "dependencies": {
+    "yaml": "^2.9.1"
+  }
+}

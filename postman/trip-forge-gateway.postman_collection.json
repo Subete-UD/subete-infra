@@ -1,0 +1,2870 @@
+{
+  "info": {
+    "_postman_id": "b9f4f6a1-5a7e-4f4e-9d1a-6f5c3b2a1d10",
+    "name": "Súbete — Gateway del clúster",
+    "description": "Colección para recorrer **todas las rutas posibles del gateway** del clúster Súbete (KrakenD).\n\nCubre 34 rutas prefijadas (6 contratos, más las dos rutas de salud de Reservas; excluye la operación interna que el compose local no expone), 28 alias locales del modo `--runtime`, `POST /token` y `GET /__health`: **64 rutas únicas**. La colección tiene 67 peticiones principales (las 64 rutas más 3 comprobaciones negativas) y 2 peticiones opcionales en la carpeta 98: **69 peticiones** en total.\n\n### Cómo usarla\n1. Importa `trip-forge-gateway.postman_collection.json` y `trip-forge-gateway-local.postman_environment.json`.\n2. Selecciona el entorno **Súbete — Gateway local** y cambia `clientSecret` por el valor de `DEMO_SECRET` de tu `.env.cluster`.\n3. Ejecuta **00. Gateway y autenticación → POST /token**. El script guarda el JWT en `{{token}}`.\n4. Recorre las carpetas de servicios. Las peticiones de creación capturan `{{rutaId}}`, `{{perfilId}}`, `{{reservaId}}` e `{{idOperacion}}` para las siguientes.\n\n### Convenciones\n- `{{gatewayUrl}}` por defecto es `http://127.0.0.1:8080`; cámbialo si usas Azure u otro host.\n- Las rutas protegidas usan `Authorization: Bearer {{token}}`; las públicas están en `noauth`.\n- Los alias de **07. Alias directos** solo existen con la configuración local del gateway (`--runtime` o `configurar-local.js`). En la configuración base usa la ruta prefijada equivalente.\n- `POST /rutas-mid/interno/trazados` exige `rutas:trazados`; ejecuta el **token de servicio** de la carpeta 98. El compose local no expone esa ruta: un 404 allí es esperado.\n- El `404` propio de KrakenD es texto plano (`404 page not found`); el de un servicio puede traer JSON o su propio HTML.\n\nLa colección se genera desde los contratos con `npm run generar` en esta carpeta; `npm run verificar` comprueba la cobertura contra los mismos contratos.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Fechas relativas para que las búsquedas y la creación de rutas funcionen hoy.",
+          "const ahora = Date.now();",
+          "const iso = (ms) => new Date(ms).toISOString();",
+          "pm.collectionVariables.set('manana', iso(ahora + 24 * 60 * 60 * 1000));",
+          "pm.collectionVariables.set('enUnaSemana', iso(ahora + 7 * 24 * 60 * 60 * 1000));",
+          "const salida = new Date(ahora + 2 * 24 * 60 * 60 * 1000);",
+          "salida.setUTCHours(6, 30, 0, 0);",
+          "pm.collectionVariables.set('salidaRuta', salida.toISOString());",
+          "pm.collectionVariables.set('salidaRutaEditada', new Date(salida.getTime() + 30 * 60 * 1000).toISOString());",
+          "if (!pm.collectionVariables.get('token')) {",
+          "  console.warn('Sin token todavía: ejecuta primero POST /token en 00. Gateway y autenticación.');",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Distingue el 404 propio de KrakenD (ruta desconocida) del 404 de un",
+          "// servicio. El de KrakenD es texto plano con '404 page not found'; un",
+          "// servicio puede devolver JSON o incluso su propio HTML.",
+          "const codigo = pm.response.code;",
+          "const cuerpo = (pm.response.text() || '').trim();",
+          "const esInterna = (pm.info.requestName || '').includes('/interno/trazados');",
+          "const esRutaInexistente = (pm.info.requestName || '').includes('ruta-inexistente');",
+          "const es404KrakenD = codigo === 404 && cuerpo.startsWith('404 page not found');",
+          "pm.test('El gateway resolvió la ruta (no es un 404 de KrakenD)', function () {",
+          "  if (!esInterna && !esRutaInexistente && es404KrakenD) {",
+          "    pm.expect.fail('KrakenD no conoce esta ruta. Revisa el prefijo o el alias.');",
+          "  } else {",
+          "    pm.expect(true).to.be.true;",
+          "  }",
+          "});",
+          "pm.test('La respuesta llegó en menos de 10 s', function () {",
+          "  pm.expect(pm.response.responseTime).to.be.below(10000);",
+          "});"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "gatewayUrl",
+      "value": "http://127.0.0.1:8080",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tokenExpiraEn",
+      "value": "0",
+      "type": "string"
+    },
+    {
+      "key": "tokenTrazados",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tokenTrazadosExpiraEn",
+      "value": "0",
+      "type": "string"
+    },
+    {
+      "key": "manana",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "enUnaSemana",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "salidaRuta",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "salidaRutaEditada",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "00. Gateway y autenticación",
+      "description": "Sonda del gateway y emisión de JWT. Ejecuta primero `POST /token` para llenar `{{token}}`.",
+      "item": [
+        {
+          "name": "POST /token — Obtener JWT (cliente demo)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const b = pm.response.json();",
+                  "  pm.collectionVariables.set(\"token\", b.access_token);",
+                  "  pm.collectionVariables.set(\"tokenExpiraEn\", String(Date.now() + (b.expires_in || 300) * 1000));",
+                  "  pm.collectionVariables.set(\"tokenScope\", b.scope || \"\");",
+                  "}",
+                  "pm.test(\"Token recibido\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "client_credentials",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "{{clientSecret}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{gatewayUrl}}/token",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "token"
+              ]
+            },
+            "description": "Pide un JWT con el flujo **Client Credentials** (`grant_type=client_credentials`).\n\nAl responder 200, el script guarda `access_token` en `{{token}}` y el vencimiento en `{{tokenExpiraEn}}`.\n\nUsa las credenciales del cliente demo (`clientId=usr-01`, `clientSecret` = `DEMO_SECRET`).\n\n**Respuestas documentadas:** `200`, `400` (`invalid_scope`), `401` (`invalid_client`).",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "GET /__health — Salud del gateway",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"KrakenD responde\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/__health",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "__health"
+              ]
+            },
+            "description": "Sonda propia de KrakenD. No pasa por ningún servicio y sirve para comprobar que el gateway está vivo.\n\n**Respuesta esperada:** `200`.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "01. Rutas CRUD",
+      "description": "Rutas con prefijo `/rutas-crud` del gateway. 7 peticiones.",
+      "item": [
+        {
+          "name": "GET /rutas-crud/health — Comprueba que el proceso HTTP responde",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Servicio activo\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/rutas-crud/health",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "rutas-crud",
+                "health"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `GET /rutas-crud/health`\n**Servicio:** `rutas-crud` · **Operación:** `health`\n**Alcance:** pública (sin token)\n\n**Comprueba que el proceso HTTP responde**\n\n**Respuestas documentadas:** `200`",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "GET /rutas-crud/rutas — Lista rutas con filtros y paginación",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const b = pm.response.json();",
+                  "  const id = b.items?.[0]?.id;",
+                  "  if (id) pm.collectionVariables.set(\"rutaIdListada\", id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/rutas-crud/rutas?limit=20&offset=0",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "rutas-crud",
+                "rutas"
+              ],
+              "query": [
+                {
+                  "key": "conductorId",
+                  "value": "usr-12",
+                  "description": "Filtra por conductor propietario",
+                  "disabled": true
+                },
+                {
+                  "key": "estado",
+                  "value": "abierta",
+                  "description": "Filtra por estado publicado",
+                  "disabled": true
+                },
+                {
+                  "key": "desde",
+                  "value": "{{manana}}",
+                  "description": "Salida mayor o igual a este instante, en RFC3339",
+                  "disabled": true
+                },
+                {
+                  "key": "hasta",
+                  "value": "{{enUnaSemana}}",
+                  "description": "Salida menor o igual a este instante, en RFC3339",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "Tamaño de página; por defecto 20"
+                },
+                {
+                  "key": "offset",
+                  "value": "0",
+                  "description": "Cantidad de rutas a omitir; por defecto 0"
+                }
+              ]
+            },
+            "description": "**Ruta del gateway:** `GET /rutas-crud/rutas`\n**Servicio:** `rutas-crud` · **Operación:** `listarRutas`\n**Alcance:** `rutas:leer`\n\n**Lista rutas con filtros y paginación**\n\nDevuelve las rutas ordenadas por `salida` ascendente y, ante empate,\npor `id` ascendente. `desde` y `hasta` son inclusivos y se interpretan\nen UTC. Sin filtros devuelve la primera página de todas las rutas.\n\nEl MID de rutas usa esta operación con `estado=abierta` y la ventana de\nsalida para preseleccionar candidatas; el panel del conductor la usa\ncon `conductorId`.\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `500`"
+          }
+        },
+        {
+          "name": "POST /rutas-crud/rutas — Publica una ruta con su trazado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const b = pm.response.json();",
+                  "  if (b.id) {",
+                  "    pm.collectionVariables.set(\"rutaId\", b.id);",
+                  "    pm.collectionVariables.set(\"rutaIdPropia\", b.id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Usuario-Id",
+                "value": "{{usuarioId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/rutas-crud/rutas",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "rutas-crud",
+                "rutas"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `POST /rutas-crud/rutas`\n**Servicio:** `rutas-crud` · **Operación:** `crearRuta`\n**Alcance:** `rutas:escribir`\n\n**Publica una ruta con su trazado**\n\nCrea la ruta en estado `abierta` con `cuposDisponibles` igual a\n`cuposTotales`. El identificador, la disponibilidad inicial y el estado\nlos asigna el servidor.\n\nCon `generarTrazado: true` se omite `trazado`: el CRUD solicita al MID\nun LineString vial generado por openrouteservice. El MID usa un plazo\ntotal de `ORS_TIMEOUT_MS`, un reintento para fallos transitorios y una\ncaché por coordenadas y perfil durante `ORS_CACHE_TTL_S`. Si falla sin\ncaché responde 503; el cliente puede repetir la publicación enviando\nun trazado válido. Si no existe un trayecto vial responde 422.\n\nRechaza `cuposTotales` fuera de 1 a 6, `precioTotal` negativo, `salida`\nque no sea futura, coordenadas fuera de rango y trazados con menos de\ndos puntos.\n\nSi la petición trae `X-Usuario-Id`, debe coincidir con `conductorId`;\nen caso contrario responde 403 `no_autorizado`.\n\n**Respuestas documentadas:** `201`, `400`, `401`, `403`, `422`, `500`, `503`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"conductorId\": \"{{usuarioId}}\",\n  \"origen\": {\n    \"nombre\": \"Chapinero\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0645,\n        4.6486\n      ]\n    }\n  },\n  \"destino\": {\n    \"nombre\": \"Universidad\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0415,\n        4.7012\n      ]\n    }\n  },\n  \"trazado\": {\n    \"type\": \"LineString\",\n    \"coordinates\": [\n      [\n        -74.0645,\n        4.6486\n      ],\n      [\n        -74.06,\n        4.665\n      ],\n      [\n        -74.0415,\n        4.7012\n      ]\n    ]\n  },\n  \"salida\": \"{{salidaRuta}}\",\n  \"cuposTotales\": 3,\n  \"precioTotal\": 12000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /rutas-crud/rutas/{id} — Consulta el detalle de una ruta",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/rutas-crud/rutas/{{rutaId}}",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "rutas-crud",
+                "rutas",
+                "{{rutaId}}"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `GET /rutas-crud/rutas/{id}`\n**Servicio:** `rutas-crud` · **Operación:** `obtenerRuta`\n**Alcance:** `rutas:leer`\n\n**Consulta el detalle de una ruta**\n\nDevuelve la ruta indicada. Usa el `id` que devolvió `POST /rutas`\npara encadenar la ejecución desde el visor OpenAPI.\n\nEs la operación que consume el MID de Reservas con el scope\n`rutas:leer`.\n\n**Respuestas documentadas:** `200`, `401`, `403`, `404`, `500`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación."
+          }
+        },
+        {
+          "name": "PUT /rutas-crud/rutas/{id} — Edita una ruta existente",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Usuario-Id",
+                "value": "{{usuarioId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/rutas-crud/rutas/{{rutaIdPropia}}",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "rutas-crud",
+                "rutas",
+                "{{rutaIdPropia}}"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `PUT /rutas-crud/rutas/{id}`\n**Servicio:** `rutas-crud` · **Operación:** `actualizarRuta`\n**Alcance:** `rutas:escribir`\n\n**Edita una ruta existente**\n\nReemplaza los datos editables de la ruta. `conductorId` no se puede\ncambiar y la identidad de `X-Usuario-Id` debe ser la propietaria.\n\nAplica las mismas reglas de `POST /rutas`. Además, el nuevo\n`cuposTotales` no puede ser menor que los cupos ya comprometidos\n(`cuposTotales - cuposDisponibles`): en ese caso responde 409\n`reservas_activas`. Los cupos disponibles se recalculan como\n`nuevo cuposTotales - cupos comprometidos` y el estado pasa a `llena`\nsi el resultado es cero o a `abierta` en caso contrario.\n\nUna ruta `cerrada` no se puede editar: responde 409 `ruta_cerrada`.\nLa comprobación de propiedad, estado y cupos comprometidos se aplica en\nla misma escritura condicional que actualiza el documento.\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `404`, `409`, `500`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origen\": {\n    \"nombre\": \"Chapinero\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0645,\n        4.6486\n      ]\n    }\n  },\n  \"destino\": {\n    \"nombre\": \"Universidad\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0415,\n        4.7012\n      ]\n    }\n  },\n  \"trazado\": {\n    \"type\": \"LineString\",\n    \"coordinates\": [\n      [\n        -74.0645,\n        4.6486\n      ],\n      [\n        -74.06,\n        4.665\n      ],\n      [\n        -74.0415,\n        4.7012\n      ]\n    ]\n  },\n  \"salida\": \"{{salidaRutaEditada}}\",\n  \"cuposTotales\": 4,\n  \"precioTotal\": 14000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE /rutas-crud/rutas/{id} — Cierra lógicamente una ruta",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Usuario-Id",
+                "value": "{{usuarioId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/rutas-crud/rutas/{{rutaIdPropia}}",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "rutas-crud",
+                "rutas",
+                "{{rutaIdPropia}}"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `DELETE /rutas-crud/rutas/{id}`\n**Servicio:** `rutas-crud` · **Operación:** `cerrarRuta`\n**Alcance:** `rutas:escribir`\n\n**Cierra lógicamente una ruta**\n\nMarca la ruta como `cerrada` sin borrar el documento. La identidad de\n`X-Usuario-Id` debe ser la propietaria.\n\nSi la ruta tiene cupos comprometidos responde 409 `reservas_activas`:\nno se puede dejar a pasajeros con una reserva activa sin ruta. Cerrar\nuna ruta ya cerrada es idempotente y responde 204.\n\nEs la operación que evita que Reservas descuente cupos de una ruta que\nel conductor dejó de ofrecer.\n\n**Respuestas documentadas:** `204`, `401`, `403`, `404`, `409`, `500`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación."
+          }
+        },
+        {
+          "name": "PATCH /rutas-crud/rutas/{id}/cupos — Descuenta o devuelve cupos de una ruta",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/rutas-crud/rutas/{{rutaId}}/cupos",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "rutas-crud",
+                "rutas",
+                "{{rutaId}}",
+                "cupos"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `PATCH /rutas-crud/rutas/{id}/cupos`\n**Servicio:** `rutas-crud` · **Operación:** `ajustarCupos`\n**Alcance:** `rutas:escribir`\n\n**Descuenta o devuelve cupos de una ruta**\n\nAplica `delta` en una sola escritura condicional del documento. Con\nvalores negativos exige que la ruta esté `abierta` y que haya cupos\nsuficientes. Con valores positivos acepta rutas `abiertas` o `llenas` y\nno permite superar `cuposTotales`.\n\nUsa el `id` que devolvió `POST /rutas` para encadenar la ejecución\ndesde el visor OpenAPI.\n\nLa disponibilidad y el estado cambian juntos: al llegar a cero la ruta\npasa a `llena` y al devolver un cupo vuelve a `abierta`. Dos solicitudes\nsimultáneas por el último cupo producen un `200` y un `409 sin_cupos`.\n\nEs la operación que consume el MID de Reservas con el scope\n`rutas:escribir`. La clave de idempotencia para reintentos sigue\npendiente de acuerdo con Reservas.\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `404`, `409`, `500`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"delta\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02. Rutas MID",
+      "description": "Rutas con prefijo `/rutas-mid` del gateway. 3 peticiones.",
+      "item": [
+        {
+          "name": "GET /rutas-mid/health — Comprueba que el proceso HTTP responde",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Servicio activo\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/rutas-mid/health",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "rutas-mid",
+                "health"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `GET /rutas-mid/health`\n**Servicio:** `rutas-mid` · **Operación:** `health`\n**Alcance:** pública (sin token)\n\n**Comprueba que el proceso HTTP responde**\n\n**Respuestas documentadas:** `200`",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "GET /rutas-mid/conductores/{id}/panel — Devuelve ocupación y reputación de un conductor",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/rutas-mid/conductores/{{conductorId}}/panel",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "rutas-mid",
+                "conductores",
+                "{{conductorId}}",
+                "panel"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `GET /rutas-mid/conductores/{id}/panel`\n**Servicio:** `rutas-mid` · **Operación:** `obtenerPanelConductor`\n**Alcance:** `perfiles:leer`, `rutas:leer`\n\n**Devuelve ocupación y reputación de un conductor**\n\nConsulta el puntaje del conductor y lista todas sus rutas, en cualquier\nestado, con los cupos ocupados calculados como\n`cuposTotales - cuposDisponibles`.\n\nSi el perfil del conductor no existe responde 404 `no_encontrada`. Si\nel perfil existe y no tiene rutas responde 200 con `rutas` vacía. Si la\nreputación o el CRUD no están disponibles responde 503\n`dependencia_no_disponible`; no devuelve un panel incompleto.\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `404`, `500`, `503`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación."
+          }
+        },
+        {
+          "name": "GET /rutas-mid/rutas/compatibles — Busca rutas que sirven a un origen y destino en una ventana",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const b = pm.response.json();",
+                  "  const id = b.items?.[0]?.ruta?.id || b.items?.[0]?.id;",
+                  "  if (id) pm.collectionVariables.set(\"rutaCompatibleId\", id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/rutas-mid/rutas/compatibles?origenLat=4.6486&origenLng=-74.0645&destinoLat=4.7012&destinoLng=-74.0415&desde={{manana}}&hasta={{enUnaSemana}}",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "rutas-mid",
+                "rutas",
+                "compatibles"
+              ],
+              "query": [
+                {
+                  "key": "origenLat",
+                  "value": "4.6486",
+                  "description": "Latitud del origen del pasajero, entre -90 y 90"
+                },
+                {
+                  "key": "origenLng",
+                  "value": "-74.0645",
+                  "description": "Longitud del origen del pasajero, entre -180 y 180"
+                },
+                {
+                  "key": "destinoLat",
+                  "value": "4.7012",
+                  "description": "Latitud del destino del pasajero, entre -90 y 90"
+                },
+                {
+                  "key": "destinoLng",
+                  "value": "-74.0415",
+                  "description": "Longitud del destino del pasajero, entre -180 y 180"
+                },
+                {
+                  "key": "desde",
+                  "value": "{{manana}}",
+                  "description": "Inicio de la ventana de salida, en RFC3339"
+                },
+                {
+                  "key": "hasta",
+                  "value": "{{enUnaSemana}}",
+                  "description": "Fin de la ventana de salida, en RFC3339; debe ser posterior a `desde`"
+                }
+              ]
+            },
+            "description": "**Ruta del gateway:** `GET /rutas-mid/rutas/compatibles`\n**Servicio:** `rutas-mid` · **Operación:** `buscarRutasCompatibles`\n**Alcance:** `rutas:leer`\n\n**Busca rutas que sirven a un origen y destino en una ventana**\n\nDevuelve las rutas `abiertas` con cupos cuya salida cae entre `desde` y\n`hasta` y cuyo trazado pasa a menos de `RADIO_M` metros del origen y del\ndestino del pasajero. El punto más cercano al origen debe aparecer\nantes que el más cercano al destino sobre el trazado; si no, el viaje\nva en sentido contrario y la ruta se descarta.\n\nLas distancias se calculan en metros proyectando cada punto sobre los\nsegmentos del `LineString`. El campo `puntaje` de cada coincidencia es\nel valor usado para ordenar:\n`(distanciaOrigenM + distanciaDestinoM) / 100 - puntajeConductor * 2`.\nSe ordena de menor a mayor y se desempata por `ruta.id` ascendente.\n`puntajeConductor` e `insignia` son la reputación consultada al\nservicio de Pasajeros y reputación.\n\nSe excluyen los conductores con insignia `en_observacion` y los\ncandidatos cuyo perfil responde 404. Si la reputación requerida no está\ndisponible (timeout,…\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `500`, `503`"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03. Perfiles y calificaciones",
+      "description": "Rutas con prefijo `/perfiles-y-calificaciones` del gateway. 8 peticiones.",
+      "item": [
+        {
+          "name": "GET /perfiles-y-calificaciones/health — Prueba de humo del servicio",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Servicio activo\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/perfiles-y-calificaciones/health",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "perfiles-y-calificaciones",
+                "health"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `GET /perfiles-y-calificaciones/health`\n**Servicio:** `perfiles-y-calificaciones` · **Operación:** `verificarSalud`\n**Alcance:** pública (sin token)\n\n**Prueba de humo del servicio**\n\nResponde `200` siempre; exenta de la cabecera del gateway y del token.\n\n**Respuestas documentadas:** `200`",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "GET /perfiles-y-calificaciones/calificaciones — Lista calificaciones con filtros por perfil",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/perfiles-y-calificaciones/calificaciones?pagina=1&porPagina=20",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "perfiles-y-calificaciones",
+                "calificaciones"
+              ],
+              "query": [
+                {
+                  "key": "paraPerfilId",
+                  "value": "texto",
+                  "description": "Calificaciones recibidas por este perfil",
+                  "disabled": true
+                },
+                {
+                  "key": "dePerfilId",
+                  "value": "texto",
+                  "description": "Calificaciones hechas por este perfil",
+                  "disabled": true
+                },
+                {
+                  "key": "pagina",
+                  "value": "1",
+                  "description": "Número de página (desde 1)"
+                },
+                {
+                  "key": "porPagina",
+                  "value": "20",
+                  "description": "Elementos por página"
+                }
+              ]
+            },
+            "description": "**Ruta del gateway:** `GET /perfiles-y-calificaciones/calificaciones`\n**Servicio:** `perfiles-y-calificaciones` · **Operación:** `listarCalificaciones`\n**Alcance:** `perfiles:leer`\n\n**Lista calificaciones con filtros por perfil**\n\nOrdenadas de la más reciente a la más antigua.\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `503`"
+          }
+        },
+        {
+          "name": "POST /perfiles-y-calificaciones/calificaciones — Crea una calificación",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const b = pm.response.json();",
+                  "  if (b.id) pm.collectionVariables.set(\"calificacionId\", b.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/perfiles-y-calificaciones/calificaciones",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "perfiles-y-calificaciones",
+                "calificaciones"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `POST /perfiles-y-calificaciones/calificaciones`\n**Servicio:** `perfiles-y-calificaciones` · **Operación:** `crearCalificacion`\n**Alcance:** `calificaciones:escribir`\n\n**Crea una calificación**\n\nNo valida contra Reservas (eso lo hace el MID en\n`POST /calificaciones/validadas`); aquí se aplican las reglas de datos:\n- estrellas fuera de 1–5 → `400 datos_invalidos`\n- auto-calificación → `400 auto_calificacion`\n- perfil inexistente o desactivado → `400 perfil_inexistente`\n- misma reserva y mismo autor → `409 calificacion_duplicada`\n\n**Respuestas documentadas:** `201`, `400`, `401`, `403`, `409`, `503`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reservaId\": \"{{reservaId}}\",\n  \"dePerfilId\": \"{{usuarioId}}\",\n  \"paraPerfilId\": \"{{conductorId}}\",\n  \"estrellas\": 5,\n  \"comentario\": \"Puntual y muy amable.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /perfiles-y-calificaciones/perfiles — Lista perfiles activos con filtro por rol y paginación",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const b = pm.response.json();",
+                  "  const id = b.datos?.[0]?.id;",
+                  "  if (id) pm.collectionVariables.set(\"perfilIdListado\", id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/perfiles-y-calificaciones/perfiles?pagina=1&porPagina=20",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "perfiles-y-calificaciones",
+                "perfiles"
+              ],
+              "query": [
+                {
+                  "key": "rol",
+                  "value": "pasajero",
+                  "description": "Filtra por rol",
+                  "disabled": true
+                },
+                {
+                  "key": "pagina",
+                  "value": "1",
+                  "description": "Número de página (desde 1)"
+                },
+                {
+                  "key": "porPagina",
+                  "value": "20",
+                  "description": "Elementos por página"
+                }
+              ]
+            },
+            "description": "**Ruta del gateway:** `GET /perfiles-y-calificaciones/perfiles`\n**Servicio:** `perfiles-y-calificaciones` · **Operación:** `listarPerfiles`\n**Alcance:** `perfiles:leer`\n\n**Lista perfiles activos con filtro por rol y paginación**\n\nLos perfiles desactivados no aparecen. Ordenados por `id`.\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `503`"
+          }
+        },
+        {
+          "name": "POST /perfiles-y-calificaciones/perfiles — Crea un perfil",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const b = pm.response.json();",
+                  "  if (b.id) pm.collectionVariables.set(\"perfilId\", b.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/perfiles-y-calificaciones/perfiles",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "perfiles-y-calificaciones",
+                "perfiles"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `POST /perfiles-y-calificaciones/perfiles`\n**Servicio:** `perfiles-y-calificaciones` · **Operación:** `crearPerfil`\n**Alcance:** `perfiles:escribir`\n\n**Crea un perfil**\n\nEl id se genera (`usr-13`, `usr-14`, …). El correo se guarda en\nminúsculas y es único sin distinguir mayúsculas.\n- Datos inválidos → `400 datos_invalidos`\n- Correo repetido → `409 correo_ya_registrado`\n\n**Respuestas documentadas:** `201`, `400`, `401`, `403`, `409`, `503`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Perfil Postman {{$randomInt}}\",\n  \"correo\": \"postman-{{$randomInt}}@ejemplo.edu.co\",\n  \"rol\": \"pasajero\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /perfiles-y-calificaciones/perfiles/{id} — Detalle de un perfil",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/perfiles-y-calificaciones/perfiles/{{perfilId}}",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "perfiles-y-calificaciones",
+                "perfiles",
+                "{{perfilId}}"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `GET /perfiles-y-calificaciones/perfiles/{id}`\n**Servicio:** `perfiles-y-calificaciones` · **Operación:** `obtenerPerfil`\n**Alcance:** `perfiles:leer`\n\n**Detalle de un perfil**\n\nUn perfil desactivado se trata como inexistente: responde\n`404 perfil_no_encontrado`, igual que en `PUT` y `DELETE`.\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `404`, `503`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación."
+          }
+        },
+        {
+          "name": "PUT /perfiles-y-calificaciones/perfiles/{id} — Actualiza nombre, correo y rol",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/perfiles-y-calificaciones/perfiles/{{perfilId}}",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "perfiles-y-calificaciones",
+                "perfiles",
+                "{{perfilId}}"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `PUT /perfiles-y-calificaciones/perfiles/{id}`\n**Servicio:** `perfiles-y-calificaciones` · **Operación:** `actualizarPerfil`\n**Alcance:** `perfiles:escribir`\n\n**Actualiza nombre, correo y rol**\n\nReemplaza los campos editables. `409 correo_ya_registrado` si el correo\nes de otro perfil; `404` si el perfil no existe o está desactivado.\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `404`, `409`, `503`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Perfil Postman {{$randomInt}}\",\n  \"correo\": \"postman-{{$randomInt}}@ejemplo.edu.co\",\n  \"rol\": \"pasajero\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE /perfiles-y-calificaciones/perfiles/{id} — Desactiva un perfil (borrado lógico)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/perfiles-y-calificaciones/perfiles/{{perfilId}}",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "perfiles-y-calificaciones",
+                "perfiles",
+                "{{perfilId}}"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `DELETE /perfiles-y-calificaciones/perfiles/{id}`\n**Servicio:** `perfiles-y-calificaciones` · **Operación:** `desactivarPerfil`\n**Alcance:** `perfiles:escribir`\n\n**Desactiva un perfil (borrado lógico)**\n\nMarca `activo = false`; el registro se conserva por sus calificaciones.\nDesde ese momento `GET`, `PUT` y `DELETE` sobre ese id responden `404`\n(desactivarlo dos veces también da `404`).\n\n**Respuestas documentadas:** `204`, `400`, `401`, `403`, `404`, `503`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación."
+          }
+        }
+      ]
+    },
+    {
+      "name": "04. Puntaje y calificaciones",
+      "description": "Rutas con prefijo `/puntaje-y-calificaciones` del gateway. 3 peticiones.",
+      "item": [
+        {
+          "name": "GET /puntaje-y-calificaciones/health — Prueba de humo del servicio",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Servicio activo\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/puntaje-y-calificaciones/health",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "puntaje-y-calificaciones",
+                "health"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `GET /puntaje-y-calificaciones/health`\n**Servicio:** `puntaje-y-calificaciones` · **Operación:** `verificarSalud`\n**Alcance:** pública (sin token)\n\n**Prueba de humo del servicio**\n\nResponde `200` siempre; exenta de la cabecera del gateway.\n\n**Respuestas documentadas:** `200`, `405`",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "POST /puntaje-y-calificaciones/calificaciones/validadas — Califica un viaje completado validando contra Reservas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const b = pm.response.json();",
+                  "  if (b.id) pm.collectionVariables.set(\"calificacionId\", b.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/puntaje-y-calificaciones/calificaciones/validadas",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "puntaje-y-calificaciones",
+                "calificaciones",
+                "validadas"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `POST /puntaje-y-calificaciones/calificaciones/validadas`\n**Servicio:** `puntaje-y-calificaciones` · **Operación:** `calificarViajeValidada`\n**Alcance:** `calificaciones:escribir`\n\n**Califica un viaje completado validando contra Reservas**\n\nOrden de validación:\n1. La reserva existe; si no, 404 `reserva_no_encontrada`.\n2. La reserva está `completada`; si no, 409 `reserva_no_completada`.\n3. Ambos perfiles participaron en la reserva; si no, 403 `no_participante`.\n4. Si hay comentario, se modera con OpenAI Moderation API. Si es\n inapropiado, 400 `comentario_no_permitido`. Si OpenAI falla, se aplica\n el plan de degradación (`permitir` continúa marcado como degradado;\n `503` responde 503 `moderacion_no_disponible`).\n5. Se crea la calificación en el crud-api y se responde 201.\n\nSi Reservas no responde, 503: no se califica sin validar el viaje.\n\n**Alcance requerido:** `calificaciones:escribir`.\n\n**Respuestas documentadas:** `201`, `400`, `401`, `403`, `404`, `405`, `409`, `503`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reservaId\": \"{{reservaId}}\",\n  \"deId\": \"{{usuarioId}}\",\n  \"paraId\": \"{{conductorId}}\",\n  \"estrellas\": 5,\n  \"comentario\": \"Viaje puntual y amable\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /puntaje-y-calificaciones/perfiles/{id}/puntaje — Puntaje de confianza e insignia de un perfil",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/puntaje-y-calificaciones/perfiles/{{perfilId}}/puntaje",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "puntaje-y-calificaciones",
+                "perfiles",
+                "{{perfilId}}",
+                "puntaje"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `GET /puntaje-y-calificaciones/perfiles/{id}/puntaje`\n**Servicio:** `puntaje-y-calificaciones` · **Operación:** `obtenerPuntaje`\n**Alcance:** `perfiles:leer`\n\n**Puntaje de confianza e insignia de un perfil**\n\nCalcula el puntaje de confianza combinando las calificaciones recibidas\npor el perfil y sus reservas.\n\n**Cálculo**\n- Promedio ponderado de estrellas: las calificaciones de los últimos\n 30 días pesan el doble que las anteriores.\n- `tasaCancelacion` = reservas canceladas / total de reservas\n (0 si el perfil no tiene reservas).\n- `puntaje` = promedio ponderado − 2 × tasa de cancelación, limitado\n entre 0 y 5.\n\n**Insignia** (se evalúa en este orden)\n1. `nuevo`: menos de 5 viajes completados, sin importar el puntaje.\n2. `confiable`: puntaje de 4.5 o más y tasa de cancelación menor a 10 %.\n3. `en_observacion`: puntaje menor a 3.5 o tasa de cancelación mayor a 30 %.\n4. `regular`: cualquier otro caso.\n\n**Dependencias** (siempre a través del API Gateway): calificaciones en\nCRUD con `GET /calificaciones?paraPerfilId={id}` y reservas con\n`GET /reservas?usuarioId={id}`.\n\n**Alcance requerido:**…\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `404`, `405`, `503`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación."
+          }
+        }
+      ]
+    },
+    {
+      "name": "05. Reservas CRUD",
+      "description": "Rutas con prefijo `/reservas-crud` del gateway. 9 peticiones.",
+      "item": [
+        {
+          "name": "GET /reservas-crud/health — Comprueba que el servicio responde",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Servicio activo\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/reservas-crud/health",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "reservas-crud",
+                "health"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `GET /reservas-crud/health`\n**Servicio:** `reservas-crud` · **Operación:** `health`\n**Alcance:** pública (sin token)\n\nRuta de salud agregada por el generador del gateway para los contratos de Reservas, que no la declaran en `paths`.\n\n**Comprueba que el servicio responde**\n\n**Respuestas documentadas:** `200`",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "GET /reservas-crud/reservas — Consultar reservas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const b = pm.response.json();",
+                  "  const id = b.data?.[0]?.id;",
+                  "  if (id) pm.collectionVariables.set(\"reservaIdListada\", id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/reservas-crud/reservas?page=1&limit=10",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "reservas-crud",
+                "reservas"
+              ],
+              "query": [
+                {
+                  "key": "usuarioId",
+                  "value": "texto",
+                  "description": "Identificador del pasajero.",
+                  "disabled": true
+                },
+                {
+                  "key": "rutaId",
+                  "value": "texto",
+                  "description": "Identificador de la ruta.",
+                  "disabled": true
+                },
+                {
+                  "key": "estado",
+                  "value": "pendiente",
+                  "description": "Estado por el cual se filtran las reservas.",
+                  "disabled": true
+                },
+                {
+                  "key": "activa",
+                  "value": "true",
+                  "description": "Si es true, limita a reservas pendientes o confirmadas.",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "Número de página, empezando en 1."
+                },
+                {
+                  "key": "limit",
+                  "value": "10",
+                  "description": "Cantidad máxima de reservas por página."
+                }
+              ]
+            },
+            "description": "**Ruta del gateway:** `GET /reservas-crud/reservas`\n**Servicio:** `reservas-crud` · **Operación:** `listarReservas`\n**Alcance:** `reservas:leer`\n\n**Consultar reservas**\n\nLista reservas con filtros opcionales por pasajero, ruta, estado y `activa`.\nAplica paginación a los resultados. Responde 400 si los parámetros son inválidos,\ndesconocidos o aparecen más de una vez en la consulta.\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `500`, `503`"
+          }
+        },
+        {
+          "name": "POST /reservas-crud/reservas — Crear reserva",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const b = pm.response.json();",
+                  "  if (b.id) pm.collectionVariables.set(\"reservaId\", b.id);",
+                  "  if (b.idOperacion) pm.collectionVariables.set(\"idOperacion\", b.idOperacion);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/reservas-crud/reservas",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "reservas-crud",
+                "reservas"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `POST /reservas-crud/reservas`\n**Servicio:** `reservas-crud` · **Operación:** `crearReservaPendiente`\n**Alcance:** `reservas:escribir`\n\n**Crear reserva**\n\nCrea una reserva en estado pendiente. La confirmación y cancelación idempotentes\ndel MID usan las rutas internas descritas más abajo.\n\n**Respuestas documentadas:** `201`, `400`, `409`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ruta_id\": \"{{rutaId}}\",\n  \"pasajero_id\": \"{{usuarioId}}\",\n  \"conductor_id\": \"{{conductorId}}\",\n  \"cupos\": 1,\n  \"abordaje\": \"Chapinero\",\n  \"descenso\": \"Universidad\",\n  \"costo\": 4000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /reservas-crud/reservas/{id} — Consultar reserva por ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/reservas-crud/reservas/{{reservaId}}",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "reservas-crud",
+                "reservas",
+                "{{reservaId}}"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `GET /reservas-crud/reservas/{id}`\n**Servicio:** `reservas-crud` · **Operación:** `obtenerReservaPorId`\n**Alcance:** `reservas:leer`\n\n**Consultar reserva por ID**\n\nRecupera la reserva identificada por id. Responde 404 si no existe.\n\n**Respuestas documentadas:** `200`, `404`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación."
+          }
+        },
+        {
+          "name": "DELETE /reservas-crud/reservas/{id} — Eliminar reserva pendiente",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/reservas-crud/reservas/{{reservaId}}",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "reservas-crud",
+                "reservas",
+                "{{reservaId}}"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `DELETE /reservas-crud/reservas/{id}`\n**Servicio:** `reservas-crud` · **Operación:** `eliminarReservaPendiente`\n**Alcance:** `reservas:escribir`\n\n**Eliminar reserva pendiente**\n\nElimina una reserva solo si está pendiente. Responde 404 si no existe\no 409 si su estado impide eliminarla.\n\n**Respuestas documentadas:** `204`, `404`, `409`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación."
+          }
+        },
+        {
+          "name": "POST /reservas-crud/reservas/{id}/cancelaciones — Cancelar reserva con idempotencia",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "  const b = pm.response.json();",
+                  "  if (b.id) pm.collectionVariables.set(\"reservaId\", b.id);",
+                  "  if (b.idOperacion) pm.collectionVariables.set(\"idOperacion\", b.idOperacion);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/reservas-crud/reservas/{{reservaId}}/cancelaciones",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "reservas-crud",
+                "reservas",
+                "{{reservaId}}",
+                "cancelaciones"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `POST /reservas-crud/reservas/{id}/cancelaciones`\n**Servicio:** `reservas-crud` · **Operación:** `cancelarReservaInterna`\n**Alcance:** `reservas:escribir`\n\n**Cancelar reserva con idempotencia**\n\n**Respuestas documentadas:** `200`, `404`, `409`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idOperacion\": \"{{idOperacion}}\",\n  \"penalizacion\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PATCH /reservas-crud/reservas/{id}/estado — Cambiar estado de una reserva",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/reservas-crud/reservas/{{reservaId}}/estado",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "reservas-crud",
+                "reservas",
+                "{{reservaId}}",
+                "estado"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `PATCH /reservas-crud/reservas/{id}/estado`\n**Servicio:** `reservas-crud` · **Operación:** `actualizarEstadoReserva`\n**Alcance:** `reservas:escribir`\n\n**Cambiar estado de una reserva**\n\nTransiciones permitidas:\n- pendiente -> confirmada\n- confirmada -> completada\n\nLa cancelación por PATCH responde 409 `cancelacion_requiere_mid`.\n\n**Respuestas documentadas:** `200`, `400`, `404`, `409`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"confirmada\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /reservas-crud/reservas/confirmadas — Confirmar reserva con idempotencia",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "  const b = pm.response.json();",
+                  "  if (b.id) pm.collectionVariables.set(\"reservaId\", b.id);",
+                  "  if (b.idOperacion) pm.collectionVariables.set(\"idOperacion\", b.idOperacion);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/reservas-crud/reservas/confirmadas",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "reservas-crud",
+                "reservas",
+                "confirmadas"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `POST /reservas-crud/reservas/confirmadas`\n**Servicio:** `reservas-crud` · **Operación:** `confirmarReservaInterna`\n**Alcance:** `reservas:escribir`\n\n**Confirmar reserva con idempotencia**\n\nUsa `idOperacion` UUID. La primera alta responde 201; una repetición idéntica responde 200; datos distintos responden 409 `conflicto_idempotencia`.\n\n**Respuestas documentadas:** `200`, `201`, `409`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ruta_id\": \"{{rutaId}}\",\n  \"pasajero_id\": \"{{usuarioId}}\",\n  \"conductor_id\": \"{{conductorId}}\",\n  \"cupos\": 1,\n  \"abordaje\": \"Chapinero\",\n  \"descenso\": \"Universidad\",\n  \"costo\": 4000,\n  \"idOperacion\": \"{{idOperacion}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /reservas-crud/reservas/operaciones/{idOperacion} — Consultar resultado de operación",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/reservas-crud/reservas/operaciones/{{idOperacion}}",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "reservas-crud",
+                "reservas",
+                "operaciones",
+                "{{idOperacion}}"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `GET /reservas-crud/reservas/operaciones/{idOperacion}`\n**Servicio:** `reservas-crud` · **Operación:** `consultarOperacion`\n**Alcance:** `reservas:leer`\n\n**Consultar resultado de operación**\n\n**Respuestas documentadas:** `200`, `404`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación."
+          }
+        }
+      ]
+    },
+    {
+      "name": "06. Reservas MID",
+      "description": "Rutas con prefijo `/reservas-mid` del gateway. 4 peticiones.",
+      "item": [
+        {
+          "name": "GET /reservas-mid/health — Comprueba que el servicio responde",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Servicio activo\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/reservas-mid/health",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "reservas-mid",
+                "health"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `GET /reservas-mid/health`\n**Servicio:** `reservas-mid` · **Operación:** `health`\n**Alcance:** pública (sin token)\n\nRuta de salud agregada por el generador del gateway para los contratos de Reservas, que no la declaran en `paths`.\n\n**Comprueba que el servicio responde**\n\n**Respuestas documentadas:** `200`",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "POST /reservas-mid/reservas/{id}/cancelar — Cancelar una reserva",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/reservas-mid/reservas/{{reservaId}}/cancelar",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "reservas-mid",
+                "reservas",
+                "{{reservaId}}",
+                "cancelar"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `POST /reservas-mid/reservas/{id}/cancelar`\n**Servicio:** `reservas-mid` · **Operación:** `cancelarReserva`\n**Alcance:** `reservas:escribir`\n\n**Cancelar una reserva**\n\nCancela una reserva existente.\n\n1. Consulta la reserva en el CRUD a través del gateway.\n2. Verifica que no esté cancelada ni completada.\n3. Consulta la hora de salida de la ruta mediante el gateway.\n4. Si faltan menos de CANCELACION_TARDIA_MIN minutos,\n registra una penalización del 50% del costo.\n5. Cambia el estado a cancelada.\n6. Devuelve los cupos a la ruta mediante el gateway.\n\nSi la devolución de cupos falla después de cancelar,\nel sistema debe gestionar la compensación o recuperación\npara evitar inconsistencias.\n\nResponde 404 si la reserva no existe y 409 si ya está cancelada\no completada. Queda por acordar cómo persistir la penalización\njunto con el cambio de estado.\n\n**Respuestas documentadas:** `200`, `404`, `409`, `503`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación."
+          }
+        },
+        {
+          "name": "GET /reservas-mid/reservas/{id}/clima — Consultar clima previsto para una reserva",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/reservas-mid/reservas/{{reservaId}}/clima",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "reservas-mid",
+                "reservas",
+                "{{reservaId}}",
+                "clima"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `GET /reservas-mid/reservas/{id}/clima`\n**Servicio:** `reservas-mid` · **Operación:** `consultarClimaDeReserva`\n**Alcance:** `reservas:leer`\n\n**Consultar clima previsto para una reserva**\n\nConsulta las condiciones climáticas previstas para la salida\ndel viaje mediante Open-Meteo.\n\nEl MID consulta la reserva v0.2 y su ruta mediante el gateway. Consulta\nOpen-Meteo directamente con las coordenadas GeoJSON del origen de la ruta\nen orden longitud, latitud, y la salida de la ruta con su zona explícita.\nEl cliente selecciona la hora UTC que contiene la salida y requiere datos\ncompletos de esa hora. La respuesta conserva la salida original de la ruta.\n\nPlan de degradación:\n- Plazo por intento y plazo total acotados.\n- Reintentos limitados para fallos transitorios.\n- Caché local por instancia con TTL, capacidad máxima y deduplicación de consultas concurrentes.\n- Ante un fallo de Open-Meteo, timeout, respuesta inválida, datos incompletos\n o salida fuera del horizonte, responde HTTP 200 con disponible false,\n motivo y mensaje.\n- La indisponibilidad del clima no impide reservar ni…\n\n**Respuestas documentadas:** `200`, `400`, `404`, `500`, `502`, `503`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación."
+          }
+        },
+        {
+          "name": "POST /reservas-mid/reservas/reservar-cupo — Reservar cupos en una ruta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const b = pm.response.json();",
+                  "  const r = b.reserva || b;",
+                  "  if (r.id) pm.collectionVariables.set(\"reservaId\", r.id);",
+                  "  if (r.idOperacion) pm.collectionVariables.set(\"idOperacion\", r.idOperacion);",
+                  "  if (b.idOperacion) pm.collectionVariables.set(\"idOperacion\", b.idOperacion);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/reservas-mid/reservas/reservar-cupo",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "reservas-mid",
+                "reservas",
+                "reservar-cupo"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `POST /reservas-mid/reservas/reservar-cupo`\n**Servicio:** `reservas-mid` · **Operación:** `reservarCuposEnRuta`\n**Alcance:** `reservas:escribir`\n\n**Reservar cupos en una ruta**\n\nEjecuta las validaciones de negocio en el siguiente orden:\n\n1. Consulta la ruta mediante el gateway.\n2. Verifica que la ruta esté abierta.\n3. Consulta el puntaje del pasajero.\n4. Bloquea pasajeros con insignia en_observacion.\n5. Evita reservas activas duplicadas para el pasajero y la ruta.\n6. Descuenta los cupos solicitados a la ruta.\n7. Calcula el costo correspondiente al pasajero.\n8. Crea la reserva en estado confirmada mediante el CRUD a través del gateway.\n\nSi falla la creación de la reserva después de descontar los cupos,\ndebe ejecutar una compensación devolviendo los cupos a la ruta.\n\nEl costo se calcula con la longitud geodésica del trazado completo como\naproximación del tramo. La semántica de la actualización de varios cupos\ny la operación del CRUD que usará el MID para persistir una reserva\nconfirmada siguen pendientes.\n\n**Respuestas documentadas:** `201`, `400`, `403`, `404`, `409`, `503`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rutaId\": \"{{rutaId}}\",\n  \"pasajeroId\": \"{{usuarioId}}\",\n  \"cupos\": 1,\n  \"abordaje\": \"Chapinero\",\n  \"descenso\": \"Universidad\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "07. Alias directos (gateway --runtime)",
+      "description": "Alias sin prefijo que agrega la configuración local del gateway (`configurar-local.js` o `generar-config.js --runtime`).\n\nCada alias apunta al mismo backend que su ruta prefijada. Si usas la configuración base (sin `--runtime`), estas rutas responden 404 y debes usar las de las carpetas 01 a 06.",
+      "item": [
+        {
+          "name": "Rutas CRUD",
+          "description": "6 alias sin prefijo. Solo existen con la configuración local del gateway (`--runtime`).",
+          "item": [
+            {
+              "name": "GET /rutas — Lista rutas con filtros y paginación (alias)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 200) {",
+                      "  const b = pm.response.json();",
+                      "  const id = b.items?.[0]?.id;",
+                      "  if (id) pm.collectionVariables.set(\"rutaIdListada\", id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/rutas?limit=20&offset=0",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "rutas"
+                  ],
+                  "query": [
+                    {
+                      "key": "conductorId",
+                      "value": "usr-12",
+                      "description": "Filtra por conductor propietario",
+                      "disabled": true
+                    },
+                    {
+                      "key": "estado",
+                      "value": "abierta",
+                      "description": "Filtra por estado publicado",
+                      "disabled": true
+                    },
+                    {
+                      "key": "desde",
+                      "value": "{{manana}}",
+                      "description": "Salida mayor o igual a este instante, en RFC3339",
+                      "disabled": true
+                    },
+                    {
+                      "key": "hasta",
+                      "value": "{{enUnaSemana}}",
+                      "description": "Salida menor o igual a este instante, en RFC3339",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20",
+                      "description": "Tamaño de página; por defecto 20"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0",
+                      "description": "Cantidad de rutas a omitir; por defecto 0"
+                    }
+                  ]
+                },
+                "description": "**Ruta del gateway:** `GET /rutas`\n**Servicio:** `rutas-crud` · **Operación:** `listarRutas`\n**Alcance:** `rutas:leer`\n\nAlias sin prefijo de `GET /rutas-crud/rutas`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Lista rutas con filtros y paginación**\n\nDevuelve las rutas ordenadas por `salida` ascendente y, ante empate,\npor `id` ascendente. `desde` y `hasta` son inclusivos y se interpretan\nen UTC. Sin filtros devuelve la primera página de todas las rutas.\n\nEl MID de rutas usa esta operación con `estado=abierta` y la ventana de\nsalida para preseleccionar candidatas; el panel del conductor la usa\ncon `conductorId`.\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `500`"
+              }
+            },
+            {
+              "name": "POST /rutas — Publica una ruta con su trazado (alias)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 201) {",
+                      "  const b = pm.response.json();",
+                      "  if (b.id) {",
+                      "    pm.collectionVariables.set(\"rutaId\", b.id);",
+                      "    pm.collectionVariables.set(\"rutaIdPropia\", b.id);",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Usuario-Id",
+                    "value": "{{usuarioId}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{gatewayUrl}}/rutas",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "rutas"
+                  ],
+                  "query": []
+                },
+                "description": "**Ruta del gateway:** `POST /rutas`\n**Servicio:** `rutas-crud` · **Operación:** `crearRuta`\n**Alcance:** `rutas:escribir`\n\nAlias sin prefijo de `POST /rutas-crud/rutas`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Publica una ruta con su trazado**\n\nCrea la ruta en estado `abierta` con `cuposDisponibles` igual a\n`cuposTotales`. El identificador, la disponibilidad inicial y el estado\nlos asigna el servidor.\n\nCon `generarTrazado: true` se omite `trazado`: el CRUD solicita al MID\nun LineString vial generado por openrouteservice. El MID usa un plazo\ntotal de `ORS_TIMEOUT_MS`, un reintento para fallos transitorios y una\ncaché por coordenadas y perfil durante `ORS_CACHE_TTL_S`. Si falla sin\ncaché responde 503; el cliente puede repetir la publicación enviando\nun trazado válido. Si no existe un trayecto vial responde 422.\n\nRechaza `cuposTotales` fuera de 1 a 6, `precioTotal` negativo, `salida`\nque no sea futura, coordenadas fuera de rango y trazados con menos de\ndos puntos.\n\nSi la petición trae `X-Usuario-Id`, debe coincidir con `conductorId`;\nen caso contrario responde 403 `no_autorizado`.\n\n**Respuestas documentadas:** `201`, `400`, `401`, `403`, `422`, `500`, `503`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"conductorId\": \"{{usuarioId}}\",\n  \"origen\": {\n    \"nombre\": \"Chapinero\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0645,\n        4.6486\n      ]\n    }\n  },\n  \"destino\": {\n    \"nombre\": \"Universidad\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0415,\n        4.7012\n      ]\n    }\n  },\n  \"trazado\": {\n    \"type\": \"LineString\",\n    \"coordinates\": [\n      [\n        -74.0645,\n        4.6486\n      ],\n      [\n        -74.06,\n        4.665\n      ],\n      [\n        -74.0415,\n        4.7012\n      ]\n    ]\n  },\n  \"salida\": \"{{salidaRuta}}\",\n  \"cuposTotales\": 3,\n  \"precioTotal\": 12000\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "GET /rutas/{id} — Consulta el detalle de una ruta (alias)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/rutas/{{rutaId}}",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "rutas",
+                    "{{rutaId}}"
+                  ],
+                  "query": []
+                },
+                "description": "**Ruta del gateway:** `GET /rutas/{id}`\n**Servicio:** `rutas-crud` · **Operación:** `obtenerRuta`\n**Alcance:** `rutas:leer`\n\nAlias sin prefijo de `GET /rutas-crud/rutas/{id}`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Consulta el detalle de una ruta**\n\nDevuelve la ruta indicada. Usa el `id` que devolvió `POST /rutas`\npara encadenar la ejecución desde el visor OpenAPI.\n\nEs la operación que consume el MID de Reservas con el scope\n`rutas:leer`.\n\n**Respuestas documentadas:** `200`, `401`, `403`, `404`, `500`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación."
+              }
+            },
+            {
+              "name": "PUT /rutas/{id} — Edita una ruta existente (alias)",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Usuario-Id",
+                    "value": "{{usuarioId}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{gatewayUrl}}/rutas/{{rutaIdPropia}}",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "rutas",
+                    "{{rutaIdPropia}}"
+                  ],
+                  "query": []
+                },
+                "description": "**Ruta del gateway:** `PUT /rutas/{id}`\n**Servicio:** `rutas-crud` · **Operación:** `actualizarRuta`\n**Alcance:** `rutas:escribir`\n\nAlias sin prefijo de `PUT /rutas-crud/rutas/{id}`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Edita una ruta existente**\n\nReemplaza los datos editables de la ruta. `conductorId` no se puede\ncambiar y la identidad de `X-Usuario-Id` debe ser la propietaria.\n\nAplica las mismas reglas de `POST /rutas`. Además, el nuevo\n`cuposTotales` no puede ser menor que los cupos ya comprometidos\n(`cuposTotales - cuposDisponibles`): en ese caso responde 409\n`reservas_activas`. Los cupos disponibles se recalculan como\n`nuevo cuposTotales - cupos comprometidos` y el estado pasa a `llena`\nsi el resultado es cero o a `abierta` en caso contrario.\n\nUna ruta `cerrada` no se puede editar: responde 409 `ruta_cerrada`.\nLa comprobación de propiedad, estado y cupos comprometidos se aplica en\nla misma escritura condicional que actualiza el documento.\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `404`, `409`, `500`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"origen\": {\n    \"nombre\": \"Chapinero\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0645,\n        4.6486\n      ]\n    }\n  },\n  \"destino\": {\n    \"nombre\": \"Universidad\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0415,\n        4.7012\n      ]\n    }\n  },\n  \"trazado\": {\n    \"type\": \"LineString\",\n    \"coordinates\": [\n      [\n        -74.0645,\n        4.6486\n      ],\n      [\n        -74.06,\n        4.665\n      ],\n      [\n        -74.0415,\n        4.7012\n      ]\n    ]\n  },\n  \"salida\": \"{{salidaRutaEditada}}\",\n  \"cuposTotales\": 4,\n  \"precioTotal\": 14000\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "DELETE /rutas/{id} — Cierra lógicamente una ruta (alias)",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-Usuario-Id",
+                    "value": "{{usuarioId}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{gatewayUrl}}/rutas/{{rutaIdPropia}}",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "rutas",
+                    "{{rutaIdPropia}}"
+                  ],
+                  "query": []
+                },
+                "description": "**Ruta del gateway:** `DELETE /rutas/{id}`\n**Servicio:** `rutas-crud` · **Operación:** `cerrarRuta`\n**Alcance:** `rutas:escribir`\n\nAlias sin prefijo de `DELETE /rutas-crud/rutas/{id}`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Cierra lógicamente una ruta**\n\nMarca la ruta como `cerrada` sin borrar el documento. La identidad de\n`X-Usuario-Id` debe ser la propietaria.\n\nSi la ruta tiene cupos comprometidos responde 409 `reservas_activas`:\nno se puede dejar a pasajeros con una reserva activa sin ruta. Cerrar\nuna ruta ya cerrada es idempotente y responde 204.\n\nEs la operación que evita que Reservas descuente cupos de una ruta que\nel conductor dejó de ofrecer.\n\n**Respuestas documentadas:** `204`, `401`, `403`, `404`, `409`, `500`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación."
+              }
+            },
+            {
+              "name": "PATCH /rutas/{id}/cupos — Descuenta o devuelve cupos de una ruta (alias)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{gatewayUrl}}/rutas/{{rutaId}}/cupos",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "rutas",
+                    "{{rutaId}}",
+                    "cupos"
+                  ],
+                  "query": []
+                },
+                "description": "**Ruta del gateway:** `PATCH /rutas/{id}/cupos`\n**Servicio:** `rutas-crud` · **Operación:** `ajustarCupos`\n**Alcance:** `rutas:escribir`\n\nAlias sin prefijo de `PATCH /rutas-crud/rutas/{id}/cupos`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Descuenta o devuelve cupos de una ruta**\n\nAplica `delta` en una sola escritura condicional del documento. Con\nvalores negativos exige que la ruta esté `abierta` y que haya cupos\nsuficientes. Con valores positivos acepta rutas `abiertas` o `llenas` y\nno permite superar `cuposTotales`.\n\nUsa el `id` que devolvió `POST /rutas` para encadenar la ejecución\ndesde el visor OpenAPI.\n\nLa disponibilidad y el estado cambian juntos: al llegar a cero la ruta\npasa a `llena` y al devolver un cupo vuelve a `abierta`. Dos solicitudes\nsimultáneas por el último cupo producen un `200` y un `409 sin_cupos`.\n\nEs la operación que consume el MID de Reservas con el scope\n`rutas:escribir`. La clave de idempotencia para reintentos sigue\npendiente de acuerdo con Reservas.\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `404`, `409`, `500`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"delta\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rutas MID",
+          "description": "2 alias sin prefijo. Solo existen con la configuración local del gateway (`--runtime`).",
+          "item": [
+            {
+              "name": "GET /conductores/{id}/panel — Devuelve ocupación y reputación de un conductor (alias)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/conductores/{{conductorId}}/panel",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "conductores",
+                    "{{conductorId}}",
+                    "panel"
+                  ],
+                  "query": []
+                },
+                "description": "**Ruta del gateway:** `GET /conductores/{id}/panel`\n**Servicio:** `rutas-mid` · **Operación:** `obtenerPanelConductor`\n**Alcance:** `perfiles:leer`, `rutas:leer`\n\nAlias sin prefijo de `GET /rutas-mid/conductores/{id}/panel`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Devuelve ocupación y reputación de un conductor**\n\nConsulta el puntaje del conductor y lista todas sus rutas, en cualquier\nestado, con los cupos ocupados calculados como\n`cuposTotales - cuposDisponibles`.\n\nSi el perfil del conductor no existe responde 404 `no_encontrada`. Si\nel perfil existe y no tiene rutas responde 200 con `rutas` vacía. Si la\nreputación o el CRUD no están disponibles responde 503\n`dependencia_no_disponible`; no devuelve un panel incompleto.\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `404`, `500`, `503`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación."
+              }
+            },
+            {
+              "name": "GET /rutas/compatibles — Busca rutas que sirven a un origen y destino en una ventana (alias)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 200) {",
+                      "  const b = pm.response.json();",
+                      "  const id = b.items?.[0]?.ruta?.id || b.items?.[0]?.id;",
+                      "  if (id) pm.collectionVariables.set(\"rutaCompatibleId\", id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/rutas/compatibles?origenLat=4.6486&origenLng=-74.0645&destinoLat=4.7012&destinoLng=-74.0415&desde={{manana}}&hasta={{enUnaSemana}}",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "rutas",
+                    "compatibles"
+                  ],
+                  "query": [
+                    {
+                      "key": "origenLat",
+                      "value": "4.6486",
+                      "description": "Latitud del origen del pasajero, entre -90 y 90"
+                    },
+                    {
+                      "key": "origenLng",
+                      "value": "-74.0645",
+                      "description": "Longitud del origen del pasajero, entre -180 y 180"
+                    },
+                    {
+                      "key": "destinoLat",
+                      "value": "4.7012",
+                      "description": "Latitud del destino del pasajero, entre -90 y 90"
+                    },
+                    {
+                      "key": "destinoLng",
+                      "value": "-74.0415",
+                      "description": "Longitud del destino del pasajero, entre -180 y 180"
+                    },
+                    {
+                      "key": "desde",
+                      "value": "{{manana}}",
+                      "description": "Inicio de la ventana de salida, en RFC3339"
+                    },
+                    {
+                      "key": "hasta",
+                      "value": "{{enUnaSemana}}",
+                      "description": "Fin de la ventana de salida, en RFC3339; debe ser posterior a `desde`"
+                    }
+                  ]
+                },
+                "description": "**Ruta del gateway:** `GET /rutas/compatibles`\n**Servicio:** `rutas-mid` · **Operación:** `buscarRutasCompatibles`\n**Alcance:** `rutas:leer`\n\nAlias sin prefijo de `GET /rutas-mid/rutas/compatibles`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Busca rutas que sirven a un origen y destino en una ventana**\n\nDevuelve las rutas `abiertas` con cupos cuya salida cae entre `desde` y\n`hasta` y cuyo trazado pasa a menos de `RADIO_M` metros del origen y del\ndestino del pasajero. El punto más cercano al origen debe aparecer\nantes que el más cercano al destino sobre el trazado; si no, el viaje\nva en sentido contrario y la ruta se descarta.\n\nLas distancias se calculan en metros proyectando cada punto sobre los\nsegmentos del `LineString`. El campo `puntaje` de cada coincidencia es\nel valor usado para ordenar:\n`(distanciaOrigenM + distanciaDestinoM) / 100 - puntajeConductor * 2`.\nSe ordena de menor a mayor y se desempata por `ruta.id` ascendente.\n`puntajeConductor` e `insignia` son la reputación consultada al\nservicio de Pasajeros y reputación.\n\nSe excluyen los conductores con insignia `en_observacion` y los\ncandidatos cuyo perfil responde 404. Si la reputación requerida no está\ndisponible (timeout,…\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `500`, `503`"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Perfiles y calificaciones",
+          "description": "7 alias sin prefijo. Solo existen con la configuración local del gateway (`--runtime`).",
+          "item": [
+            {
+              "name": "GET /calificaciones — Lista calificaciones con filtros por perfil (alias)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/calificaciones?pagina=1&porPagina=20",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "calificaciones"
+                  ],
+                  "query": [
+                    {
+                      "key": "paraPerfilId",
+                      "value": "texto",
+                      "description": "Calificaciones recibidas por este perfil",
+                      "disabled": true
+                    },
+                    {
+                      "key": "dePerfilId",
+                      "value": "texto",
+                      "description": "Calificaciones hechas por este perfil",
+                      "disabled": true
+                    },
+                    {
+                      "key": "pagina",
+                      "value": "1",
+                      "description": "Número de página (desde 1)"
+                    },
+                    {
+                      "key": "porPagina",
+                      "value": "20",
+                      "description": "Elementos por página"
+                    }
+                  ]
+                },
+                "description": "**Ruta del gateway:** `GET /calificaciones`\n**Servicio:** `perfiles-y-calificaciones` · **Operación:** `listarCalificaciones`\n**Alcance:** `perfiles:leer`\n\nAlias sin prefijo de `GET /perfiles-y-calificaciones/calificaciones`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Lista calificaciones con filtros por perfil**\n\nOrdenadas de la más reciente a la más antigua.\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `503`"
+              }
+            },
+            {
+              "name": "POST /calificaciones — Crea una calificación (alias)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 201) {",
+                      "  const b = pm.response.json();",
+                      "  if (b.id) pm.collectionVariables.set(\"calificacionId\", b.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{gatewayUrl}}/calificaciones",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "calificaciones"
+                  ],
+                  "query": []
+                },
+                "description": "**Ruta del gateway:** `POST /calificaciones`\n**Servicio:** `perfiles-y-calificaciones` · **Operación:** `crearCalificacion`\n**Alcance:** `calificaciones:escribir`\n\nAlias sin prefijo de `POST /perfiles-y-calificaciones/calificaciones`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Crea una calificación**\n\nNo valida contra Reservas (eso lo hace el MID en\n`POST /calificaciones/validadas`); aquí se aplican las reglas de datos:\n- estrellas fuera de 1–5 → `400 datos_invalidos`\n- auto-calificación → `400 auto_calificacion`\n- perfil inexistente o desactivado → `400 perfil_inexistente`\n- misma reserva y mismo autor → `409 calificacion_duplicada`\n\n**Respuestas documentadas:** `201`, `400`, `401`, `403`, `409`, `503`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reservaId\": \"{{reservaId}}\",\n  \"dePerfilId\": \"{{usuarioId}}\",\n  \"paraPerfilId\": \"{{conductorId}}\",\n  \"estrellas\": 5,\n  \"comentario\": \"Puntual y muy amable.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "GET /perfiles — Lista perfiles activos con filtro por rol y paginación (alias)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 200) {",
+                      "  const b = pm.response.json();",
+                      "  const id = b.datos?.[0]?.id;",
+                      "  if (id) pm.collectionVariables.set(\"perfilIdListado\", id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/perfiles?pagina=1&porPagina=20",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "perfiles"
+                  ],
+                  "query": [
+                    {
+                      "key": "rol",
+                      "value": "pasajero",
+                      "description": "Filtra por rol",
+                      "disabled": true
+                    },
+                    {
+                      "key": "pagina",
+                      "value": "1",
+                      "description": "Número de página (desde 1)"
+                    },
+                    {
+                      "key": "porPagina",
+                      "value": "20",
+                      "description": "Elementos por página"
+                    }
+                  ]
+                },
+                "description": "**Ruta del gateway:** `GET /perfiles`\n**Servicio:** `perfiles-y-calificaciones` · **Operación:** `listarPerfiles`\n**Alcance:** `perfiles:leer`\n\nAlias sin prefijo de `GET /perfiles-y-calificaciones/perfiles`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Lista perfiles activos con filtro por rol y paginación**\n\nLos perfiles desactivados no aparecen. Ordenados por `id`.\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `503`"
+              }
+            },
+            {
+              "name": "POST /perfiles — Crea un perfil (alias)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 201) {",
+                      "  const b = pm.response.json();",
+                      "  if (b.id) pm.collectionVariables.set(\"perfilId\", b.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{gatewayUrl}}/perfiles",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "perfiles"
+                  ],
+                  "query": []
+                },
+                "description": "**Ruta del gateway:** `POST /perfiles`\n**Servicio:** `perfiles-y-calificaciones` · **Operación:** `crearPerfil`\n**Alcance:** `perfiles:escribir`\n\nAlias sin prefijo de `POST /perfiles-y-calificaciones/perfiles`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Crea un perfil**\n\nEl id se genera (`usr-13`, `usr-14`, …). El correo se guarda en\nminúsculas y es único sin distinguir mayúsculas.\n- Datos inválidos → `400 datos_invalidos`\n- Correo repetido → `409 correo_ya_registrado`\n\n**Respuestas documentadas:** `201`, `400`, `401`, `403`, `409`, `503`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Perfil Postman {{$randomInt}}\",\n  \"correo\": \"postman-{{$randomInt}}@ejemplo.edu.co\",\n  \"rol\": \"pasajero\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "GET /perfiles/{id} — Detalle de un perfil (alias)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/perfiles/{{perfilId}}",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "perfiles",
+                    "{{perfilId}}"
+                  ],
+                  "query": []
+                },
+                "description": "**Ruta del gateway:** `GET /perfiles/{id}`\n**Servicio:** `perfiles-y-calificaciones` · **Operación:** `obtenerPerfil`\n**Alcance:** `perfiles:leer`\n\nAlias sin prefijo de `GET /perfiles-y-calificaciones/perfiles/{id}`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Detalle de un perfil**\n\nUn perfil desactivado se trata como inexistente: responde\n`404 perfil_no_encontrado`, igual que en `PUT` y `DELETE`.\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `404`, `503`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación."
+              }
+            },
+            {
+              "name": "PUT /perfiles/{id} — Actualiza nombre, correo y rol (alias)",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{gatewayUrl}}/perfiles/{{perfilId}}",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "perfiles",
+                    "{{perfilId}}"
+                  ],
+                  "query": []
+                },
+                "description": "**Ruta del gateway:** `PUT /perfiles/{id}`\n**Servicio:** `perfiles-y-calificaciones` · **Operación:** `actualizarPerfil`\n**Alcance:** `perfiles:escribir`\n\nAlias sin prefijo de `PUT /perfiles-y-calificaciones/perfiles/{id}`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Actualiza nombre, correo y rol**\n\nReemplaza los campos editables. `409 correo_ya_registrado` si el correo\nes de otro perfil; `404` si el perfil no existe o está desactivado.\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `404`, `409`, `503`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Perfil Postman {{$randomInt}}\",\n  \"correo\": \"postman-{{$randomInt}}@ejemplo.edu.co\",\n  \"rol\": \"pasajero\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "DELETE /perfiles/{id} — Desactiva un perfil (borrado lógico) (alias)",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/perfiles/{{perfilId}}",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "perfiles",
+                    "{{perfilId}}"
+                  ],
+                  "query": []
+                },
+                "description": "**Ruta del gateway:** `DELETE /perfiles/{id}`\n**Servicio:** `perfiles-y-calificaciones` · **Operación:** `desactivarPerfil`\n**Alcance:** `perfiles:escribir`\n\nAlias sin prefijo de `DELETE /perfiles-y-calificaciones/perfiles/{id}`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Desactiva un perfil (borrado lógico)**\n\nMarca `activo = false`; el registro se conserva por sus calificaciones.\nDesde ese momento `GET`, `PUT` y `DELETE` sobre ese id responden `404`\n(desactivarlo dos veces también da `404`).\n\n**Respuestas documentadas:** `204`, `400`, `401`, `403`, `404`, `503`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Puntaje y calificaciones",
+          "description": "2 alias sin prefijo. Solo existen con la configuración local del gateway (`--runtime`).",
+          "item": [
+            {
+              "name": "POST /calificaciones/validadas — Califica un viaje completado validando contra Reservas (alias)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 201) {",
+                      "  const b = pm.response.json();",
+                      "  if (b.id) pm.collectionVariables.set(\"calificacionId\", b.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{gatewayUrl}}/calificaciones/validadas",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "calificaciones",
+                    "validadas"
+                  ],
+                  "query": []
+                },
+                "description": "**Ruta del gateway:** `POST /calificaciones/validadas`\n**Servicio:** `puntaje-y-calificaciones` · **Operación:** `calificarViajeValidada`\n**Alcance:** `calificaciones:escribir`\n\nAlias sin prefijo de `POST /puntaje-y-calificaciones/calificaciones/validadas`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Califica un viaje completado validando contra Reservas**\n\nOrden de validación:\n1. La reserva existe; si no, 404 `reserva_no_encontrada`.\n2. La reserva está `completada`; si no, 409 `reserva_no_completada`.\n3. Ambos perfiles participaron en la reserva; si no, 403 `no_participante`.\n4. Si hay comentario, se modera con OpenAI Moderation API. Si es\n inapropiado, 400 `comentario_no_permitido`. Si OpenAI falla, se aplica\n el plan de degradación (`permitir` continúa marcado como degradado;\n `503` responde 503 `moderacion_no_disponible`).\n5. Se crea la calificación en el crud-api y se responde 201.\n\nSi Reservas no responde, 503: no se califica sin validar el viaje.\n\n**Alcance requerido:** `calificaciones:escribir`.\n\n**Respuestas documentadas:** `201`, `400`, `401`, `403`, `404`, `405`, `409`, `503`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reservaId\": \"{{reservaId}}\",\n  \"deId\": \"{{usuarioId}}\",\n  \"paraId\": \"{{conductorId}}\",\n  \"estrellas\": 5,\n  \"comentario\": \"Viaje puntual y amable\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "GET /perfiles/{id}/puntaje — Puntaje de confianza e insignia de un perfil (alias)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/perfiles/{{perfilId}}/puntaje",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "perfiles",
+                    "{{perfilId}}",
+                    "puntaje"
+                  ],
+                  "query": []
+                },
+                "description": "**Ruta del gateway:** `GET /perfiles/{id}/puntaje`\n**Servicio:** `puntaje-y-calificaciones` · **Operación:** `obtenerPuntaje`\n**Alcance:** `perfiles:leer`\n\nAlias sin prefijo de `GET /puntaje-y-calificaciones/perfiles/{id}/puntaje`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Puntaje de confianza e insignia de un perfil**\n\nCalcula el puntaje de confianza combinando las calificaciones recibidas\npor el perfil y sus reservas.\n\n**Cálculo**\n- Promedio ponderado de estrellas: las calificaciones de los últimos\n 30 días pesan el doble que las anteriores.\n- `tasaCancelacion` = reservas canceladas / total de reservas\n (0 si el perfil no tiene reservas).\n- `puntaje` = promedio ponderado − 2 × tasa de cancelación, limitado\n entre 0 y 5.\n\n**Insignia** (se evalúa en este orden)\n1. `nuevo`: menos de 5 viajes completados, sin importar el puntaje.\n2. `confiable`: puntaje de 4.5 o más y tasa de cancelación menor a 10 %.\n3. `en_observacion`: puntaje menor a 3.5 o tasa de cancelación mayor a 30 %.\n4. `regular`: cualquier otro caso.\n\n**Dependencias** (siempre a través del API Gateway): calificaciones en\nCRUD con `GET /calificaciones?paraPerfilId={id}` y reservas con\n`GET /reservas?usuarioId={id}`.\n\n**Alcance requerido:**…\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `404`, `405`, `503`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reservas CRUD",
+          "description": "8 alias sin prefijo. Solo existen con la configuración local del gateway (`--runtime`).",
+          "item": [
+            {
+              "name": "GET /reservas — Consultar reservas (alias)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 200) {",
+                      "  const b = pm.response.json();",
+                      "  const id = b.data?.[0]?.id;",
+                      "  if (id) pm.collectionVariables.set(\"reservaIdListada\", id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/reservas?page=1&limit=10",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "reservas"
+                  ],
+                  "query": [
+                    {
+                      "key": "usuarioId",
+                      "value": "texto",
+                      "description": "Identificador del pasajero.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "rutaId",
+                      "value": "texto",
+                      "description": "Identificador de la ruta.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "estado",
+                      "value": "pendiente",
+                      "description": "Estado por el cual se filtran las reservas.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "activa",
+                      "value": "true",
+                      "description": "Si es true, limita a reservas pendientes o confirmadas.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "Número de página, empezando en 1."
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10",
+                      "description": "Cantidad máxima de reservas por página."
+                    }
+                  ]
+                },
+                "description": "**Ruta del gateway:** `GET /reservas`\n**Servicio:** `reservas-crud` · **Operación:** `listarReservas`\n**Alcance:** `reservas:leer`\n\nAlias sin prefijo de `GET /reservas-crud/reservas`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Consultar reservas**\n\nLista reservas con filtros opcionales por pasajero, ruta, estado y `activa`.\nAplica paginación a los resultados. Responde 400 si los parámetros son inválidos,\ndesconocidos o aparecen más de una vez en la consulta.\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `500`, `503`"
+              }
+            },
+            {
+              "name": "POST /reservas — Crear reserva (alias)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 201) {",
+                      "  const b = pm.response.json();",
+                      "  if (b.id) pm.collectionVariables.set(\"reservaId\", b.id);",
+                      "  if (b.idOperacion) pm.collectionVariables.set(\"idOperacion\", b.idOperacion);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{gatewayUrl}}/reservas",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "reservas"
+                  ],
+                  "query": []
+                },
+                "description": "**Ruta del gateway:** `POST /reservas`\n**Servicio:** `reservas-crud` · **Operación:** `crearReservaPendiente`\n**Alcance:** `reservas:escribir`\n\nAlias sin prefijo de `POST /reservas-crud/reservas`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Crear reserva**\n\nCrea una reserva en estado pendiente. La confirmación y cancelación idempotentes\ndel MID usan las rutas internas descritas más abajo.\n\n**Respuestas documentadas:** `201`, `400`, `409`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ruta_id\": \"{{rutaId}}\",\n  \"pasajero_id\": \"{{usuarioId}}\",\n  \"conductor_id\": \"{{conductorId}}\",\n  \"cupos\": 1,\n  \"abordaje\": \"Chapinero\",\n  \"descenso\": \"Universidad\",\n  \"costo\": 4000\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "GET /reservas/{id} — Consultar reserva por ID (alias)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/reservas/{{reservaId}}",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "reservas",
+                    "{{reservaId}}"
+                  ],
+                  "query": []
+                },
+                "description": "**Ruta del gateway:** `GET /reservas/{id}`\n**Servicio:** `reservas-crud` · **Operación:** `obtenerReservaPorId`\n**Alcance:** `reservas:leer`\n\nAlias sin prefijo de `GET /reservas-crud/reservas/{id}`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Consultar reserva por ID**\n\nRecupera la reserva identificada por id. Responde 404 si no existe.\n\n**Respuestas documentadas:** `200`, `404`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación."
+              }
+            },
+            {
+              "name": "DELETE /reservas/{id} — Eliminar reserva pendiente (alias)",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/reservas/{{reservaId}}",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "reservas",
+                    "{{reservaId}}"
+                  ],
+                  "query": []
+                },
+                "description": "**Ruta del gateway:** `DELETE /reservas/{id}`\n**Servicio:** `reservas-crud` · **Operación:** `eliminarReservaPendiente`\n**Alcance:** `reservas:escribir`\n\nAlias sin prefijo de `DELETE /reservas-crud/reservas/{id}`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Eliminar reserva pendiente**\n\nElimina una reserva solo si está pendiente. Responde 404 si no existe\no 409 si su estado impide eliminarla.\n\n**Respuestas documentadas:** `204`, `404`, `409`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación."
+              }
+            },
+            {
+              "name": "POST /reservas/{id}/cancelaciones — Cancelar reserva con idempotencia (alias)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 200 || pm.response.code === 201) {",
+                      "  const b = pm.response.json();",
+                      "  if (b.id) pm.collectionVariables.set(\"reservaId\", b.id);",
+                      "  if (b.idOperacion) pm.collectionVariables.set(\"idOperacion\", b.idOperacion);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{gatewayUrl}}/reservas/{{reservaId}}/cancelaciones",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "reservas",
+                    "{{reservaId}}",
+                    "cancelaciones"
+                  ],
+                  "query": []
+                },
+                "description": "**Ruta del gateway:** `POST /reservas/{id}/cancelaciones`\n**Servicio:** `reservas-crud` · **Operación:** `cancelarReservaInterna`\n**Alcance:** `reservas:escribir`\n\nAlias sin prefijo de `POST /reservas-crud/reservas/{id}/cancelaciones`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Cancelar reserva con idempotencia**\n\n**Respuestas documentadas:** `200`, `404`, `409`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idOperacion\": \"{{idOperacion}}\",\n  \"penalizacion\": 0\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "PATCH /reservas/{id}/estado — Cambiar estado de una reserva (alias)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{gatewayUrl}}/reservas/{{reservaId}}/estado",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "reservas",
+                    "{{reservaId}}",
+                    "estado"
+                  ],
+                  "query": []
+                },
+                "description": "**Ruta del gateway:** `PATCH /reservas/{id}/estado`\n**Servicio:** `reservas-crud` · **Operación:** `actualizarEstadoReserva`\n**Alcance:** `reservas:escribir`\n\nAlias sin prefijo de `PATCH /reservas-crud/reservas/{id}/estado`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Cambiar estado de una reserva**\n\nTransiciones permitidas:\n- pendiente -> confirmada\n- confirmada -> completada\n\nLa cancelación por PATCH responde 409 `cancelacion_requiere_mid`.\n\n**Respuestas documentadas:** `200`, `400`, `404`, `409`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"estado\": \"confirmada\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "POST /reservas/confirmadas — Confirmar reserva con idempotencia (alias)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 200 || pm.response.code === 201) {",
+                      "  const b = pm.response.json();",
+                      "  if (b.id) pm.collectionVariables.set(\"reservaId\", b.id);",
+                      "  if (b.idOperacion) pm.collectionVariables.set(\"idOperacion\", b.idOperacion);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{gatewayUrl}}/reservas/confirmadas",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "reservas",
+                    "confirmadas"
+                  ],
+                  "query": []
+                },
+                "description": "**Ruta del gateway:** `POST /reservas/confirmadas`\n**Servicio:** `reservas-crud` · **Operación:** `confirmarReservaInterna`\n**Alcance:** `reservas:escribir`\n\nAlias sin prefijo de `POST /reservas-crud/reservas/confirmadas`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Confirmar reserva con idempotencia**\n\nUsa `idOperacion` UUID. La primera alta responde 201; una repetición idéntica responde 200; datos distintos responden 409 `conflicto_idempotencia`.\n\n**Respuestas documentadas:** `200`, `201`, `409`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ruta_id\": \"{{rutaId}}\",\n  \"pasajero_id\": \"{{usuarioId}}\",\n  \"conductor_id\": \"{{conductorId}}\",\n  \"cupos\": 1,\n  \"abordaje\": \"Chapinero\",\n  \"descenso\": \"Universidad\",\n  \"costo\": 4000,\n  \"idOperacion\": \"{{idOperacion}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "GET /reservas/operaciones/{idOperacion} — Consultar resultado de operación (alias)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/reservas/operaciones/{{idOperacion}}",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "reservas",
+                    "operaciones",
+                    "{{idOperacion}}"
+                  ],
+                  "query": []
+                },
+                "description": "**Ruta del gateway:** `GET /reservas/operaciones/{idOperacion}`\n**Servicio:** `reservas-crud` · **Operación:** `consultarOperacion`\n**Alcance:** `reservas:leer`\n\nAlias sin prefijo de `GET /reservas-crud/reservas/operaciones/{idOperacion}`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Consultar resultado de operación**\n\n**Respuestas documentadas:** `200`, `404`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reservas MID",
+          "description": "3 alias sin prefijo. Solo existen con la configuración local del gateway (`--runtime`).",
+          "item": [
+            {
+              "name": "POST /reservas/{id}/cancelar — Cancelar una reserva (alias)",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/reservas/{{reservaId}}/cancelar",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "reservas",
+                    "{{reservaId}}",
+                    "cancelar"
+                  ],
+                  "query": []
+                },
+                "description": "**Ruta del gateway:** `POST /reservas/{id}/cancelar`\n**Servicio:** `reservas-mid` · **Operación:** `cancelarReserva`\n**Alcance:** `reservas:escribir`\n\nAlias sin prefijo de `POST /reservas-mid/reservas/{id}/cancelar`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Cancelar una reserva**\n\nCancela una reserva existente.\n\n1. Consulta la reserva en el CRUD a través del gateway.\n2. Verifica que no esté cancelada ni completada.\n3. Consulta la hora de salida de la ruta mediante el gateway.\n4. Si faltan menos de CANCELACION_TARDIA_MIN minutos,\n registra una penalización del 50% del costo.\n5. Cambia el estado a cancelada.\n6. Devuelve los cupos a la ruta mediante el gateway.\n\nSi la devolución de cupos falla después de cancelar,\nel sistema debe gestionar la compensación o recuperación\npara evitar inconsistencias.\n\nResponde 404 si la reserva no existe y 409 si ya está cancelada\no completada. Queda por acordar cómo persistir la penalización\njunto con el cambio de estado.\n\n**Respuestas documentadas:** `200`, `404`, `409`, `503`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación."
+              }
+            },
+            {
+              "name": "GET /reservas/{id}/clima — Consultar clima previsto para una reserva (alias)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/reservas/{{reservaId}}/clima",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "reservas",
+                    "{{reservaId}}",
+                    "clima"
+                  ],
+                  "query": []
+                },
+                "description": "**Ruta del gateway:** `GET /reservas/{id}/clima`\n**Servicio:** `reservas-mid` · **Operación:** `consultarClimaDeReserva`\n**Alcance:** `reservas:leer`\n\nAlias sin prefijo de `GET /reservas-mid/reservas/{id}/clima`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Consultar clima previsto para una reserva**\n\nConsulta las condiciones climáticas previstas para la salida\ndel viaje mediante Open-Meteo.\n\nEl MID consulta la reserva v0.2 y su ruta mediante el gateway. Consulta\nOpen-Meteo directamente con las coordenadas GeoJSON del origen de la ruta\nen orden longitud, latitud, y la salida de la ruta con su zona explícita.\nEl cliente selecciona la hora UTC que contiene la salida y requiere datos\ncompletos de esa hora. La respuesta conserva la salida original de la ruta.\n\nPlan de degradación:\n- Plazo por intento y plazo total acotados.\n- Reintentos limitados para fallos transitorios.\n- Caché local por instancia con TTL, capacidad máxima y deduplicación de consultas concurrentes.\n- Ante un fallo de Open-Meteo, timeout, respuesta inválida, datos incompletos\n o salida fuera del horizonte, responde HTTP 200 con disponible false,\n motivo y mensaje.\n- La indisponibilidad del clima no impide reservar ni…\n\n**Respuestas documentadas:** `200`, `400`, `404`, `500`, `502`, `503`\n\nLas variables de ruta (`{{rutaId}}`, `{{perfilId}}`, etc.) se pueden cambiar en el entorno o capturar ejecutando antes las peticiones de creación."
+              }
+            },
+            {
+              "name": "POST /reservas/reservar-cupo — Reservar cupos en una ruta (alias)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 201) {",
+                      "  const b = pm.response.json();",
+                      "  const r = b.reserva || b;",
+                      "  if (r.id) pm.collectionVariables.set(\"reservaId\", r.id);",
+                      "  if (r.idOperacion) pm.collectionVariables.set(\"idOperacion\", r.idOperacion);",
+                      "  if (b.idOperacion) pm.collectionVariables.set(\"idOperacion\", b.idOperacion);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{gatewayUrl}}/reservas/reservar-cupo",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "reservas",
+                    "reservar-cupo"
+                  ],
+                  "query": []
+                },
+                "description": "**Ruta del gateway:** `POST /reservas/reservar-cupo`\n**Servicio:** `reservas-mid` · **Operación:** `reservarCuposEnRuta`\n**Alcance:** `reservas:escribir`\n\nAlias sin prefijo de `POST /reservas-mid/reservas/reservar-cupo`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Reservar cupos en una ruta**\n\nEjecuta las validaciones de negocio en el siguiente orden:\n\n1. Consulta la ruta mediante el gateway.\n2. Verifica que la ruta esté abierta.\n3. Consulta el puntaje del pasajero.\n4. Bloquea pasajeros con insignia en_observacion.\n5. Evita reservas activas duplicadas para el pasajero y la ruta.\n6. Descuenta los cupos solicitados a la ruta.\n7. Calcula el costo correspondiente al pasajero.\n8. Crea la reserva en estado confirmada mediante el CRUD a través del gateway.\n\nSi falla la creación de la reserva después de descontar los cupos,\ndebe ejecutar una compensación devolviendo los cupos a la ruta.\n\nEl costo se calcula con la longitud geodésica del trazado completo como\naproximación del tramo. La semántica de la actualización de varios cupos\ny la operación del CRUD que usará el MID para persistir una reserva\nconfirmada siguen pendientes.\n\n**Respuestas documentadas:** `201`, `400`, `403`, `404`, `409`, `503`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"rutaId\": \"{{rutaId}}\",\n  \"pasajeroId\": \"{{usuarioId}}\",\n  \"cupos\": 1,\n  \"abordaje\": \"Chapinero\",\n  \"descenso\": \"Universidad\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "98. Rutas internas (solo despliegue)",
+      "description": "Operaciones que el compose local **no** expone: `configurar-local.js` omite las rutas `/interno/` porque el CRUD de Rutas llama directamente al MID para generar trazados.\n\nEl generador del repositorio del clúster (`generar-config.js --runtime`) sí las publica. Si despliegas con esa configuración, ejecuta el token de servicio y esta carpeta; en local es normal recibir `401` en el token y `404` en la ruta.",
+      "item": [
+        {
+          "name": "POST /token — Token de servicio (rutas:trazados)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const b = pm.response.json();",
+                  "  pm.collectionVariables.set(\"tokenTrazados\", b.access_token);",
+                  "  pm.collectionVariables.set(\"tokenTrazadosExpiraEn\", String(Date.now() + (b.expires_in || 300) * 1000));",
+                  "}",
+                  "pm.test(\"Token de servicio (200 si el cliente está registrado)\", () => pm.expect([200, 401]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "client_credentials",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{rutasCrudClientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "{{rutasCrudClientSecret}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{gatewayUrl}}/token",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "token"
+              ]
+            },
+            "description": "Pide un JWT con el flujo **Client Credentials** (`grant_type=client_credentials`).\n\nAl responder 200, el script guarda `access_token` en `{{tokenTrazados}}` para las operaciones internas.\n\nUsa las credenciales del cliente de servicio `rutas-crud` (`rutasCrudClientSecret` = `RUTAS_CRUD_SECRET`). Solo lo necesita `POST /rutas-mid/interno/trazados`.\n\n**Opcional:** el compose local no registra al cliente `rutas-crud` ni expone la ruta interna. En ese caso responde `401` y se puede omitir esta carpeta.\n\n**Respuestas documentadas:** `200`, `400` (`invalid_scope`), `401` (`invalid_client`).",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "POST /rutas-mid/interno/trazados — Genera un LineString vial para el CRUD",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Ruta interna: 200 si el despliegue la expone, 404 si el compose local la omite\", () => pm.expect([200, 401, 403, 404, 422, 503]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/rutas-mid/interno/trazados",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "rutas-mid",
+                "interno",
+                "trazados"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `POST /rutas-mid/interno/trazados`\n**Servicio:** `rutas-mid` · **Operación:** `generarTrazadoVial`\n**Alcance:** `rutas:trazados`\n\nOperación interna: el cliente debe tener el alcance `rutas:trazados`. Usa el token de servicio de la carpeta **98. Rutas internas (solo despliegue)**; el token demo normalmente responde 403. El compose local omite esta ruta y responde 404, que es el resultado esperado allí.\n\n**Genera un LineString vial para el CRUD**\n\nOperación interna del CRUD. El gateway valida el alcance\n`rutas:trazados` e inyecta `X-Cluster-Secret` hacia el MID.\nRecibe extremos GeoJSON [longitud, latitud]. El CRUD valida el trazado\nantes de guardarlo. Una caída del proveedor sin caché devuelve 503\ny un trayecto imposible devuelve 422.\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `422`, `503`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origen\": {\n    \"type\": \"Point\",\n    \"coordinates\": [\n      -74.0645,\n      4.6486\n    ]\n  },\n  \"destino\": {\n    \"type\": \"Point\",\n    \"coordinates\": [\n      -74.0415,\n      4.7012\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenTrazados}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "99. Comprobaciones",
+      "description": "Casos negativos para distinguir un 401/404 del gateway de un error de negocio.",
+      "item": [
+        {
+          "name": "GET /rutas-crud/rutas sin token — 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"El gateway rechaza sin token\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/rutas-crud/rutas",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "rutas-crud",
+                "rutas"
+              ]
+            },
+            "description": "Comprueba que una ruta protegida no se puede consultar sin `Authorization`. El gateway responde 401.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "POST /token credenciales inválidas — 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"El emisor rechaza credenciales inválidas\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "client_credentials",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "cliente-inexistente",
+                  "type": "text"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "secreto-inexistente",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{gatewayUrl}}/token",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "token"
+              ]
+            },
+            "description": "Comprueba el rechazo del emisor con `401 invalid_client`. No depende de las credenciales del entorno.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "GET /ruta-inexistente — 404 del gateway",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"KrakenD no conoce la ruta\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"El 404 es el de KrakenD\", () => pm.expect((pm.response.text() || \"\").trim()).to.include(\"404 page not found\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/ruta-inexistente",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "ruta-inexistente"
+              ]
+            },
+            "description": "Comprueba el 404 propio de KrakenD cuando ninguna ruta coincide. Es un 404 sin cuerpo JSON, distinto del 404 de negocio de los servicios.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
