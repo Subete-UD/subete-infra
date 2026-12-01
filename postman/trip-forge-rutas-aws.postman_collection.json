@@ -1,0 +1,484 @@
+{
+  "info": {
+    "_postman_id": "791829f7-bf10-459b-b36e-ac2e08218d0e",
+    "name": "Súbete — Rutas en AWS (ECS)",
+    "description": "Pruebas directas de Rutas CRUD y Rutas MID en ECS.\n\n1. Crea y selecciona un entorno privado de Postman. Define awsCrudUrl y awsMidUrl con las URLs base HTTPS de ECS, sin barra al final. Usa los valores locales del entorno.\n2. Ejecuta 00. Salud para comprobar ambos servicios.\n3. Para probar las operaciones protegidas, define awsClusterSecret con el secreto compartido del despliegue. Guarda el valor localmente y mantenlo fuera de los archivos que exportes o compartas.\n4. Ejecuta 01. Consultas y 99. Comprobaciones. Ejecuta 02. Opcionales de forma individual. Para el detalle, elige una ruta del listado si la base tiene registros. El panel usa el servicio de reputación y la prueba de trazado usa openrouteservice.\n\nTodas las peticiones conservan los datos de las rutas. Si ECS está pausado, arranca las tareas antes de probar.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "variable": [
+    {
+      "key": "awsCrudUrl",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "awsMidUrl",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "awsClusterSecret",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "rutaId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "conductorId",
+      "value": "usr-01",
+      "type": "string"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const ahora = Date.now();",
+          "pm.variables.set('manana', new Date(ahora + 86400000).toISOString());",
+          "pm.variables.set('enUnaSemana', new Date(ahora + 7 * 86400000).toISOString());"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "00. Salud",
+      "item": [
+        {
+          "name": "GET /health — rutas-crud",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Servicio disponible', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Identidad del servicio', () => {",
+                  "  const salud = pm.response.json();",
+                  "  pm.expect(salud.service).to.eql(\"rutas-crud\");",
+                  "  pm.expect(salud.status).to.eql('ok');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{awsCrudUrl}}/health",
+              "host": [
+                "{{awsCrudUrl}}"
+              ],
+              "path": [
+                "health"
+              ],
+              "query": []
+            },
+            "description": "Sonda pública de ECS."
+          }
+        },
+        {
+          "name": "GET /health — rutas-mid",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Servicio disponible', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Identidad del servicio', () => {",
+                  "  const salud = pm.response.json();",
+                  "  pm.expect(salud.service).to.eql(\"rutas-mid\");",
+                  "  pm.expect(salud.status).to.eql('ok');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{awsMidUrl}}/health",
+              "host": [
+                "{{awsMidUrl}}"
+              ],
+              "path": [
+                "health"
+              ],
+              "query": []
+            },
+            "description": "Sonda pública de ECS."
+          }
+        }
+      ]
+    },
+    {
+      "name": "01. Consultas",
+      "item": [
+        {
+          "name": "GET /rutas — Listar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Listado disponible', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const items = pm.response.json().items;",
+                  "  pm.test('El listado contiene un arreglo items', () => pm.expect(items).to.be.an('array'));",
+                  "  if (items?.[0]?.id && !pm.variables.get('rutaId')) pm.collectionVariables.set('rutaId', items[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Cluster-Secret",
+                "value": "{{awsClusterSecret}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{awsCrudUrl}}/rutas?limit=20&offset=0",
+              "host": [
+                "{{awsCrudUrl}}"
+              ],
+              "path": [
+                "rutas"
+              ],
+              "query": [
+                {
+                  "key": "conductorId",
+                  "value": "{{conductorId}}",
+                  "description": "Filtra por conductor",
+                  "disabled": true
+                },
+                {
+                  "key": "estado",
+                  "value": "abierta",
+                  "description": "abierta, llena o cerrada",
+                  "disabled": true
+                },
+                {
+                  "key": "desde",
+                  "value": "{{manana}}",
+                  "description": "Salida desde (UTC)",
+                  "disabled": true
+                },
+                {
+                  "key": "hasta",
+                  "value": "{{enUnaSemana}}",
+                  "description": "Salida hasta (UTC)",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                }
+              ]
+            },
+            "description": "Lista rutas. Si la lista contiene rutas, guarda el primer ID en rutaId para la prueba de detalle."
+          }
+        },
+        {
+          "name": "GET /rutas/compatibles — Buscar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Búsqueda disponible', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('La búsqueda devuelve items', () => pm.expect(pm.response.json().items).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Cluster-Secret",
+                "value": "{{awsClusterSecret}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{awsMidUrl}}/rutas/compatibles?origenLat=4.6486&origenLng=-74.0645&destinoLat=4.7012&destinoLng=-74.0415&desde={{manana}}&hasta={{enUnaSemana}}",
+              "host": [
+                "{{awsMidUrl}}"
+              ],
+              "path": [
+                "rutas",
+                "compatibles"
+              ],
+              "query": [
+                {
+                  "key": "origenLat",
+                  "value": "4.6486"
+                },
+                {
+                  "key": "origenLng",
+                  "value": "-74.0645"
+                },
+                {
+                  "key": "destinoLat",
+                  "value": "4.7012"
+                },
+                {
+                  "key": "destinoLng",
+                  "value": "-74.0415"
+                },
+                {
+                  "key": "desde",
+                  "value": "{{manana}}"
+                },
+                {
+                  "key": "hasta",
+                  "value": "{{enUnaSemana}}"
+                }
+              ]
+            },
+            "description": "Busca rutas con las coordenadas de ejemplo y un intervalo generado para los próximos siete días."
+          }
+        }
+      ]
+    },
+    {
+      "name": "02. Opcionales",
+      "item": [
+        {
+          "name": "GET /rutas/{id} — Detalle",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Detalle disponible', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Cluster-Secret",
+                "value": "{{awsClusterSecret}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{awsCrudUrl}}/rutas/{{rutaId}}",
+              "host": [
+                "{{awsCrudUrl}}"
+              ],
+              "path": [
+                "rutas",
+                "{{rutaId}}"
+              ],
+              "query": []
+            },
+            "description": "Pon un ID existente en rutaId. El listado guarda el primer ID cuando rutaId está vacío."
+          }
+        },
+        {
+          "name": "GET /conductores/{id}/panel — Panel",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Panel disponible', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Cluster-Secret",
+                "value": "{{awsClusterSecret}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{awsMidUrl}}/conductores/{{conductorId}}/panel",
+              "host": [
+                "{{awsMidUrl}}"
+              ],
+              "path": [
+                "conductores",
+                "{{conductorId}}",
+                "panel"
+              ],
+              "query": []
+            },
+            "description": "Usa un conductor existente en conductorId. La consulta necesita un servicio de reputación accesible desde el MID."
+          }
+        },
+        {
+          "name": "POST /interno/trazados — openrouteservice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trazado disponible', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Devuelve una geometría LineString', () => pm.expect(pm.response.json().type).to.eql('LineString'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cluster-Secret",
+                "value": "{{awsClusterSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{awsMidUrl}}/interno/trazados",
+              "host": [
+                "{{awsMidUrl}}"
+              ],
+              "path": [
+                "interno",
+                "trazados"
+              ],
+              "query": []
+            },
+            "description": "Calcula un trazado sin guardar una ruta. Consume una consulta de openrouteservice.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origen\": {\n    \"type\": \"Point\",\n    \"coordinates\": [\n      -74.0645,\n      4.6486\n    ]\n  },\n  \"destino\": {\n    \"type\": \"Point\",\n    \"coordinates\": [\n      -74.0415,\n      4.7012\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "99. Comprobaciones",
+      "item": [
+        {
+          "name": "GET /rutas sin X-Cluster-Secret — 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CRUD rechaza sin secreto\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{awsCrudUrl}}/rutas",
+              "host": [
+                "{{awsCrudUrl}}"
+              ],
+              "path": [
+                "rutas"
+              ],
+              "query": []
+            },
+            "description": "Confirma que una consulta directa sin X-Cluster-Secret devuelve HTTP 401."
+          }
+        },
+        {
+          "name": "GET /rutas/compatibles sin X-Cluster-Secret — 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"MID rechaza sin secreto\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{awsMidUrl}}/rutas/compatibles?origenLat=4.6486&origenLng=-74.0645&destinoLat=4.7012&destinoLng=-74.0415&desde={{manana}}&hasta={{enUnaSemana}}",
+              "host": [
+                "{{awsMidUrl}}"
+              ],
+              "path": [
+                "rutas",
+                "compatibles"
+              ],
+              "query": [
+                {
+                  "key": "origenLat",
+                  "value": "4.6486"
+                },
+                {
+                  "key": "origenLng",
+                  "value": "-74.0645"
+                },
+                {
+                  "key": "destinoLat",
+                  "value": "4.7012"
+                },
+                {
+                  "key": "destinoLng",
+                  "value": "-74.0415"
+                },
+                {
+                  "key": "desde",
+                  "value": "{{manana}}"
+                },
+                {
+                  "key": "hasta",
+                  "value": "{{enUnaSemana}}"
+                }
+              ]
+            },
+            "description": "Confirma que una consulta directa sin X-Cluster-Secret devuelve HTTP 401."
+          }
+        }
+      ]
+    }
+  ]
+}
