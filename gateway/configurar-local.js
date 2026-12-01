@@ -12,9 +12,9 @@ execFileSync(process.execPath, [path.join(__dirname, "generar-config.js")], { st
 const config = JSON.parse(fs.readFileSync(path.join(salidaDir, "krakend.json"), "utf8"));
 const contratos = new Map(
   fs.readdirSync(contratosDir)
-    .filter((archivo) => archivo.endsWith(".yaml"))
+    .filter((archivo) => /\.ya?ml$/.test(archivo))
     .map((archivo) => [
-      path.basename(archivo, ".yaml"),
+      path.basename(archivo, path.extname(archivo)).replace(/\.openapi$/, ""),
       YAML.parse(fs.readFileSync(path.join(contratosDir, archivo), "utf8")),
     ]),
 );
@@ -38,7 +38,7 @@ for (const endpoint of config.endpoints) {
   const backend = endpoint.backend[0];
   const ruta = backend.url_pattern;
   const servicio = endpoint.endpoint.split("/")[1];
-  const contrato = contratos.get(servicio);
+  const contrato = contratos.get(servicio.replace(/\.openapi$/, ""));
   const operacion = contrato.paths[ruta][endpoint.method.toLowerCase()];
 
   // El CRUD de Rutas ya llama directamente a este endpoint con su secreto interno.
