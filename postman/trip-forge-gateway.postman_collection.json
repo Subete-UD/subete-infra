@@ -108,6 +108,31 @@
       "key": "salidaRutaEditada",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "perfilId",
+      "value": "usr-12",
+      "type": "string"
+    },
+    {
+      "key": "rutaId",
+      "value": "ruta-0001",
+      "type": "string"
+    },
+    {
+      "key": "rutaIdPropia",
+      "value": "ruta-0013",
+      "type": "string"
+    },
+    {
+      "key": "reservaId",
+      "value": "res-0001",
+      "type": "string"
+    },
+    {
+      "key": "idOperacion",
+      "value": "00000000-0000-4000-8000-000000000001",
+      "type": "string"
     }
   ],
   "item": [

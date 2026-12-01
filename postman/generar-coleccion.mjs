@@ -889,6 +889,11 @@ const coleccion = {
     { key: "enUnaSemana", value: "", type: "string" },
     { key: "salidaRuta", value: "", type: "string" },
     { key: "salidaRutaEditada", value: "", type: "string" },
+    { key: "perfilId", value: "usr-12", type: "string" },
+    { key: "rutaId", value: "ruta-0001", type: "string" },
+    { key: "rutaIdPropia", value: "ruta-0013", type: "string" },
+    { key: "reservaId", value: "res-0001", type: "string" },
+    { key: "idOperacion", value: "00000000-0000-4000-8000-000000000001", type: "string" },
   ],
   item: [
     {
@@ -944,11 +949,6 @@ const entorno = {
     { key: "rutasCrudClientSecret", value: "CAMBIAR_POR_RUTAS_CRUD_SECRET", type: "secret", enabled: true },
     { key: "usuarioId", value: "usr-01", type: "default", enabled: true },
     { key: "conductorId", value: "usr-12", type: "default", enabled: true },
-    { key: "perfilId", value: "usr-12", type: "default", enabled: true },
-    { key: "rutaId", value: "ruta-0001", type: "default", enabled: true },
-    { key: "rutaIdPropia", value: "ruta-0013", type: "default", enabled: true },
-    { key: "reservaId", value: "res-0001", type: "default", enabled: true },
-    { key: "idOperacion", value: "00000000-0000-4000-8000-000000000001", type: "default", enabled: true },
   ],
   _postman_variable_scope: "environment",
   _postman_exported_at: new Date().toISOString(),

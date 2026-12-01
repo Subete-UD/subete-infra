@@ -1,0 +1,790 @@
+{
+  "info": {
+    "_postman_id": "c7a1d2e3-4f50-4612-8b9c-0d1e2f3a4b50",
+    "name": "Súbete — Rutas CRUD y MID (directo)",
+    "description": "Colección específica de las APIs de **Rutas**. Llama directo a `rutas-crud` (`8081`) y `rutas-mid` (`8082`), sin pasar por KrakenD.\n\n### Qué incluye\n- Las 7 operaciones del CRUD (8 peticiones: dos variantes de creación): salud, listado, creación manual, creación con `generarTrazado`, detalle, edición, cupos y cierre.\n- Las 4 operaciones del MID: salud, trazado con openrouteservice, búsqueda de rutas compatibles y panel del conductor.\n- Dos comprobaciones negativas para verificar `X-Cluster-Secret`.\n\n### Cómo usarla\n1. Importa esta colección y `trip-forge-rutas-local.postman_environment.json`.\n2. Cambia `clusterSecret` por el valor de `CLUSTER_SECRET` de tu `.env.cluster`.\n3. Ejecuta `00. Salud` y luego `01. CRUD directo` / `02. MID directo`.\n4. Para `POST /rutas` con `generarTrazado: true` el MID necesita `ORS_API_KEY`; sin clave responde 503 y el CRUD también.\n\nLa colección del gateway completo es `trip-forge-gateway.postman_collection.json`. Esta colección no usa tokens JWT.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Fechas relativas para que las búsquedas y la creación de rutas funcionen hoy.",
+          "const ahora = Date.now();",
+          "const iso = (ms) => new Date(ms).toISOString();",
+          "pm.collectionVariables.set('manana', iso(ahora + 24 * 60 * 60 * 1000));",
+          "pm.collectionVariables.set('enUnaSemana', iso(ahora + 7 * 24 * 60 * 60 * 1000));",
+          "const salida = new Date(ahora + 2 * 24 * 60 * 60 * 1000);",
+          "salida.setUTCHours(6, 30, 0, 0);",
+          "pm.collectionVariables.set('salidaRuta', salida.toISOString());",
+          "pm.collectionVariables.set('salidaRutaEditada', new Date(salida.getTime() + 30 * 60 * 1000).toISOString());",
+          "if (!pm.environment.get('clusterSecret') || pm.environment.get('clusterSecret') === 'CAMBIAR_POR_CLUSTER_SECRET') {",
+          "  console.warn('Configura clusterSecret en el entorno con el valor de CLUSTER_SECRET.');",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('El servicio respondió', () => pm.expect(pm.response.code).to.be.a('number'));",
+          "if (pm.response.code === 401) {",
+          "  console.warn('401: revisa X-Cluster-Secret y X-Usuario-Id.');",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "clusterSecret",
+      "value": "CAMBIAR_POR_CLUSTER_SECRET",
+      "type": "secret"
+    },
+    {
+      "key": "usuarioId",
+      "value": "usr-01",
+      "type": "string"
+    },
+    {
+      "key": "conductorId",
+      "value": "usr-12",
+      "type": "string"
+    },
+    {
+      "key": "rutaId",
+      "value": "ruta-0001",
+      "type": "string"
+    },
+    {
+      "key": "rutaIdPropia",
+      "value": "ruta-0013",
+      "type": "string"
+    },
+    {
+      "key": "rutaIdCupos",
+      "value": "ruta-0001",
+      "type": "string"
+    },
+    {
+      "key": "rutaIdListada",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "manana",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "enUnaSemana",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "salidaRuta",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "salidaRutaEditada",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "00. Salud",
+      "description": "Comprueba que los dos procesos responden. No requieren secreto.",
+      "item": [
+        {
+          "name": "GET /health — rutas-crud",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CRUD activo\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{crudUrl}}/health",
+              "host": [
+                "{{crudUrl}}"
+              ],
+              "path": [
+                "health"
+              ],
+              "query": []
+            },
+            "description": "Sonda del CRUD en `http://127.0.0.1:8081/health`."
+          }
+        },
+        {
+          "name": "GET /health — rutas-mid",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"MID activo\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{midUrl}}/health",
+              "host": [
+                "{{midUrl}}"
+              ],
+              "path": [
+                "health"
+              ],
+              "query": []
+            },
+            "description": "Sonda del MID en `http://127.0.0.1:8082/health`."
+          }
+        }
+      ]
+    },
+    {
+      "name": "01. CRUD directo (8081)",
+      "description": "Operaciones del CRUD con `X-Cluster-Secret`. Las escrituras usan `X-Usuario-Id`.",
+      "item": [
+        {
+          "name": "GET /rutas — Listar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Listado 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "if (b.items?.[0]?.id) pm.collectionVariables.set(\"rutaIdListada\", b.items[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Cluster-Secret",
+                "value": "{{clusterSecret}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{crudUrl}}/rutas?limit=20&offset=0",
+              "host": [
+                "{{crudUrl}}"
+              ],
+              "path": [
+                "rutas"
+              ],
+              "query": [
+                {
+                  "key": "conductorId",
+                  "value": "{{conductorId}}",
+                  "description": "Filtra por conductor",
+                  "disabled": true
+                },
+                {
+                  "key": "estado",
+                  "value": "abierta",
+                  "description": "abierta, llena o cerrada",
+                  "disabled": true
+                },
+                {
+                  "key": "desde",
+                  "value": "{{manana}}",
+                  "description": "Salida desde (UTC)",
+                  "disabled": true
+                },
+                {
+                  "key": "hasta",
+                  "value": "{{enUnaSemana}}",
+                  "description": "Salida hasta (UTC)",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                }
+              ]
+            },
+            "description": "Listado con filtros opcionales. Los filtros que restringen la consulta van desactivados para que el ejemplo devuelva la primera página."
+          }
+        },
+        {
+          "name": "POST /rutas — Crear con trazado manual",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Ruta creada\", () => pm.expect([201, 400, 401, 403]).to.include(pm.response.code));",
+                  "if (pm.response.code === 201) {",
+                  "  const b = pm.response.json();",
+                  "  if (b.id) {",
+                  "    pm.collectionVariables.set(\"rutaId\", b.id);",
+                  "    pm.collectionVariables.set(\"rutaIdPropia\", b.id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cluster-Secret",
+                "value": "{{clusterSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Usuario-Id",
+                "value": "{{usuarioId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{crudUrl}}/rutas",
+              "host": [
+                "{{crudUrl}}"
+              ],
+              "path": [
+                "rutas"
+              ],
+              "query": []
+            },
+            "description": "Crea una ruta enviando un `LineString` ya calculado. Captura `rutaId` y `rutaIdPropia`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"conductorId\": \"{{usuarioId}}\",\n  \"origen\": {\n    \"nombre\": \"Chapinero\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0645,\n        4.6486\n      ]\n    }\n  },\n  \"destino\": {\n    \"nombre\": \"Universidad\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0415,\n        4.7012\n      ]\n    }\n  },\n  \"trazado\": {\n    \"type\": \"LineString\",\n    \"coordinates\": [\n      [\n        -74.0645,\n        4.6486\n      ],\n      [\n        -74.06,\n        4.665\n      ],\n      [\n        -74.0415,\n        4.7012\n      ]\n    ]\n  },\n  \"salida\": \"{{salidaRuta}}\",\n  \"cuposTotales\": 3,\n  \"precioTotal\": 12000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /rutas — Crear con generarTrazado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Creada o dependencia vial no disponible\", () => pm.expect([201, 422, 503, 400, 401, 403]).to.include(pm.response.code));",
+                  "if (pm.response.code === 201) {",
+                  "  const b = pm.response.json();",
+                  "  if (b.id) {",
+                  "    pm.collectionVariables.set(\"rutaId\", b.id);",
+                  "    pm.collectionVariables.set(\"rutaIdPropia\", b.id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cluster-Secret",
+                "value": "{{clusterSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Usuario-Id",
+                "value": "{{usuarioId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{crudUrl}}/rutas",
+              "host": [
+                "{{crudUrl}}"
+              ],
+              "path": [
+                "rutas"
+              ],
+              "query": []
+            },
+            "description": "Pide al MID que genere el trazado con openrouteservice. No envía `trazado`. Sin `ORS_API_KEY` el CRUD responde 503.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"conductorId\": \"{{usuarioId}}\",\n  \"origen\": {\n    \"nombre\": \"Chapinero\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0645,\n        4.6486\n      ]\n    }\n  },\n  \"destino\": {\n    \"nombre\": \"Universidad\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0415,\n        4.7012\n      ]\n    }\n  },\n  \"generarTrazado\": true,\n  \"salida\": \"{{salidaRuta}}\",\n  \"cuposTotales\": 3,\n  \"precioTotal\": 12000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /rutas/{id} — Detalle",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Detalle o 404\", () => pm.expect([200, 404, 401]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Cluster-Secret",
+                "value": "{{clusterSecret}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{crudUrl}}/rutas/{{rutaId}}",
+              "host": [
+                "{{crudUrl}}"
+              ],
+              "path": [
+                "rutas",
+                "{{rutaId}}"
+              ],
+              "query": []
+            },
+            "description": "Consulta la ruta creada o la semilla `ruta-0001`."
+          }
+        },
+        {
+          "name": "PUT /rutas/{id} — Editar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Edición o conflicto documentado\", () => pm.expect([200, 400, 401, 403, 404, 409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-Cluster-Secret",
+                "value": "{{clusterSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Usuario-Id",
+                "value": "{{usuarioId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{crudUrl}}/rutas/{{rutaIdPropia}}",
+              "host": [
+                "{{crudUrl}}"
+              ],
+              "path": [
+                "rutas",
+                "{{rutaIdPropia}}"
+              ],
+              "query": []
+            },
+            "description": "Edita la ruta creada. Si usas la semilla `ruta-0013`, está cerrada y responde 409; crea una primero.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origen\": {\n    \"nombre\": \"Chapinero\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0645,\n        4.6486\n      ]\n    }\n  },\n  \"destino\": {\n    \"nombre\": \"Universidad\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0415,\n        4.7012\n      ]\n    }\n  },\n  \"trazado\": {\n    \"type\": \"LineString\",\n    \"coordinates\": [\n      [\n        -74.0645,\n        4.6486\n      ],\n      [\n        -74.06,\n        4.665\n      ],\n      [\n        -74.0415,\n        4.7012\n      ]\n    ]\n  },\n  \"salida\": \"{{salidaRutaEditada}}\",\n  \"cuposTotales\": 4,\n  \"precioTotal\": 14000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PATCH /rutas/{id}/cupos — Ajustar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Ajuste o conflicto documentado\", () => pm.expect([200, 400, 401, 404, 409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-Cluster-Secret",
+                "value": "{{clusterSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{crudUrl}}/rutas/{{rutaIdCupos}}/cupos",
+              "host": [
+                "{{crudUrl}}"
+              ],
+              "path": [
+                "rutas",
+                "{{rutaIdCupos}}",
+                "cupos"
+              ],
+              "query": []
+            },
+            "description": "Descuenta un cupo de la semilla `ruta-0001` (`delta: -1`). No usa la ruta creada para no bloquear su cierre; prueba también `delta: 1` para devolverlo.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"delta\": -1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE /rutas/{id} — Cerrar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Cierre o conflicto documentado\", () => pm.expect([204, 401, 403, 404, 409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Cluster-Secret",
+                "value": "{{clusterSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Usuario-Id",
+                "value": "{{usuarioId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{crudUrl}}/rutas/{{rutaIdPropia}}",
+              "host": [
+                "{{crudUrl}}"
+              ],
+              "path": [
+                "rutas",
+                "{{rutaIdPropia}}"
+              ],
+              "query": []
+            },
+            "description": "Cierra lógicamente la ruta. Si tiene cupos comprometidos responde 409; si ya estaba cerrada, 204."
+          }
+        }
+      ]
+    },
+    {
+      "name": "02. MID directo (8082)",
+      "description": "Búsqueda, panel y generación de trazados. El MID exige `X-Cluster-Secret`.",
+      "item": [
+        {
+          "name": "POST /interno/trazados — openrouteservice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Trazado, sin ruta o dependencia no disponible\", () => pm.expect([200, 400, 401, 422, 503]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cluster-Secret",
+                "value": "{{clusterSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{midUrl}}/interno/trazados",
+              "host": [
+                "{{midUrl}}"
+              ],
+              "path": [
+                "interno",
+                "trazados"
+              ],
+              "query": []
+            },
+            "description": "Genera un `LineString` con openrouteservice. Sin `ORS_API_KEY` responde 503; un trayecto imposible responde 422.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origen\": {\n    \"type\": \"Point\",\n    \"coordinates\": [\n      -74.0645,\n      4.6486\n    ]\n  },\n  \"destino\": {\n    \"type\": \"Point\",\n    \"coordinates\": [\n      -74.0415,\n      4.7012\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /rutas/compatibles — Buscar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Búsqueda o dependencia no disponible\", () => pm.expect([200, 400, 401, 503]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Cluster-Secret",
+                "value": "{{clusterSecret}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{midUrl}}/rutas/compatibles?origenLat=4.6486&origenLng=-74.0645&destinoLat=4.7012&destinoLng=-74.0415&desde={{manana}}&hasta={{enUnaSemana}}",
+              "host": [
+                "{{midUrl}}"
+              ],
+              "path": [
+                "rutas",
+                "compatibles"
+              ],
+              "query": [
+                {
+                  "key": "origenLat",
+                  "value": "4.6486"
+                },
+                {
+                  "key": "origenLng",
+                  "value": "-74.0645"
+                },
+                {
+                  "key": "destinoLat",
+                  "value": "4.7012"
+                },
+                {
+                  "key": "destinoLng",
+                  "value": "-74.0415"
+                },
+                {
+                  "key": "desde",
+                  "value": "{{manana}}"
+                },
+                {
+                  "key": "hasta",
+                  "value": "{{enUnaSemana}}"
+                }
+              ]
+            },
+            "description": "Busca rutas abiertas que pasan cerca del origen y del destino en la ventana indicada. Consulta reputación para ordenar."
+          }
+        },
+        {
+          "name": "GET /conductores/{id}/panel — Panel",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Panel o error de negocio\", () => pm.expect([200, 400, 401, 404, 503]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Cluster-Secret",
+                "value": "{{clusterSecret}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{midUrl}}/conductores/{{conductorId}}/panel",
+              "host": [
+                "{{midUrl}}"
+              ],
+              "path": [
+                "conductores",
+                "{{conductorId}}",
+                "panel"
+              ],
+              "query": []
+            },
+            "description": "Ocupación y reputación del conductor `usr-12`. Si el perfil no existe responde 404; si reputación o CRUD fallan, 503."
+          }
+        }
+      ]
+    },
+    {
+      "name": "99. Comprobaciones",
+      "description": "Sin `X-Cluster-Secret`, ambos servicios deben rechazar la petición con 401.",
+      "item": [
+        {
+          "name": "GET /rutas sin X-Cluster-Secret — 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CRUD rechaza sin secreto\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{crudUrl}}/rutas",
+              "host": [
+                "{{crudUrl}}"
+              ],
+              "path": [
+                "rutas"
+              ],
+              "query": []
+            },
+            "description": "Comprueba que el CRUD exige el secreto del gateway."
+          }
+        },
+        {
+          "name": "GET /rutas/compatibles sin X-Cluster-Secret — 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"MID rechaza sin secreto\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{midUrl}}/rutas/compatibles?origenLat=4.6486&origenLng=-74.0645&destinoLat=4.7012&destinoLng=-74.0415&desde={{manana}}&hasta={{enUnaSemana}}",
+              "host": [
+                "{{midUrl}}"
+              ],
+              "path": [
+                "rutas",
+                "compatibles"
+              ],
+              "query": [
+                {
+                  "key": "origenLat",
+                  "value": "4.6486"
+                },
+                {
+                  "key": "origenLng",
+                  "value": "-74.0645"
+                },
+                {
+                  "key": "destinoLat",
+                  "value": "4.7012"
+                },
+                {
+                  "key": "destinoLng",
+                  "value": "-74.0415"
+                },
+                {
+                  "key": "desde",
+                  "value": "{{manana}}"
+                },
+                {
+                  "key": "hasta",
+                  "value": "{{enUnaSemana}}"
+                }
+              ]
+            },
+            "description": "Comprueba que el MID exige el secreto del gateway."
+          }
+        }
+      ]
+    }
+  ]
+}

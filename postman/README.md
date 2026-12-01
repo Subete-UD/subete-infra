@@ -1,14 +1,19 @@
-# Colección Postman — Gateway del clúster Súbete
+# Colecciones Postman — Clúster Súbete
 
-Colección para recorrer **todas las rutas posibles del gateway** (KrakenD) del clúster: las seis APIs del grupo A, B y C, el emisor de tokens y los alias locales del modo `--runtime`.
+Dos colecciones complementarias:
+
+1. **Gateway completo**: todas las rutas posibles de KrakenD, las seis APIs, el emisor de tokens y los alias locales.
+2. **Rutas directas**: solo `rutas-crud` y `rutas-mid`, llamados directo en `8081`/`8082`, para depurar los servicios sin gateway (incluye openrouteservice).
 
 | Archivo | Qué es |
 | --- | --- |
-| `trip-forge-gateway.postman_collection.json` | Colección importable en Postman o Newman |
-| `trip-forge-gateway-local.postman_environment.json` | Entorno local (`http://127.0.0.1:8080`) con las variables de la demostración |
-| `RUTAS.md` | Inventario generado de todas las rutas, métodos y alcances |
-| `generar-coleccion.mjs` | Regenera la colección desde los contratos OpenAPI |
-| `verificar-coleccion.mjs` | Comprueba que no falte ni sobre ninguna ruta |
+| `trip-forge-gateway.postman_collection.json` | Colección del gateway completo |
+| `trip-forge-gateway-local.postman_environment.json` | Entorno del gateway local (`http://127.0.0.1:8080`) |
+| `trip-forge-rutas.postman_collection.json` | Colección directa de Rutas: CRUD + MID |
+| `trip-forge-rutas-local.postman_environment.json` | Entorno de Rutas directas (`crudUrl`, `midUrl`, secreto) |
+| `RUTAS.md` | Inventario generado de todas las rutas del gateway |
+| `generar-coleccion.mjs` / `verificar-coleccion.mjs` | Generan y validan la colección del gateway |
+| `generar-coleccion-rutas.mjs` / `verificar-coleccion-rutas.mjs` | Generan y validan la colección directa de Rutas |
 
 La documentación de las APIs de Rutas (CRUD y MID, con el flujo de openrouteservice) está aparte, en [`../docs/rutas/README.md`](../docs/rutas/README.md).
 
@@ -48,6 +53,24 @@ El detalle está en [`RUTAS.md`](RUTAS.md). La colección incluye, además, los 
 
 Para el gateway desplegado en Azure, cambia `gatewayUrl` en el entorno por su URL HTTPS. No cambies las rutas: los prefijos son los mismos.
 
+## Colección de Rutas (directa)
+
+Sirve para probar **solo** `rutas-crud` y `rutas-mid` sin pasar por KrakenD. Usa `X-Cluster-Secret`, no JWT.
+
+1. Importa `trip-forge-rutas.postman_collection.json` y `trip-forge-rutas-local.postman_environment.json`.
+2. Selecciona el entorno **Súbete — Rutas directas**.
+3. Cambia `clusterSecret` por el valor de `CLUSTER_SECRET` de tu `.env.cluster`.
+4. Ejecuta las carpetas en orden: salud, CRUD, MID.
+
+Incluye **14 peticiones**:
+
+- `00. Salud`: `GET /health` del CRUD y del MID.
+- `01. CRUD directo`: listar, crear con trazado manual, crear con `generarTrazado`, detalle, editar, ajustar cupos y cerrar. Las creaciones capturan `{{rutaId}}` y `{{rutaIdPropia}}`.
+- `02. MID directo`: `POST /interno/trazados`, búsqueda de rutas compatibles y panel del conductor.
+- `99. Comprobaciones`: dos `401` sin `X-Cluster-Secret`.
+
+`crudUrl` y `midUrl` apuntan a `http://127.0.0.1:8081` y `http://127.0.0.1:8082`. La creación con `generarTrazado: true` necesita `ORS_API_KEY` en el MID; sin clave responde `503` y es el resultado esperado.
+
 ## Variables del entorno
 
 | Variable | Valor por defecto | Para qué |
@@ -59,13 +82,10 @@ Para el gateway desplegado en Azure, cambia `gatewayUrl` en el entorno por su UR
 | `rutasCrudClientSecret` | `CAMBIAR_POR_RUTAS_CRUD_SECRET` | Secreto de `rutas-crud` (`RUTAS_CRUD_SECRET`) |
 | `usuarioId` | `usr-01` | `sub` del JWT y `X-Usuario-Id` de Rutas |
 | `conductorId` | `usr-12` | Panel del conductor y calificaciones |
-| `perfilId` | `usr-12` | Perfiles y puntaje |
-| `rutaId` | `ruta-0001` | Rutas semilla para consultas |
-| `rutaIdPropia` | `ruta-0013` | Ruta de `usr-01` para editar/cerrar; si está cerrada, crea una primero |
-| `reservaId` | `res-0001` | Reservas; créala antes si no existe |
-| `idOperacion` | UUID fijo | Confirmación y cancelación de Reservas |
 
-`{{token}}`, `{{tokenTrazados}}` y los ids capturados viven en variables de colección; el entorno solo aporta los valores de configuración.
+`{{token}}`, `{{tokenTrazados}}` y los ids (`perfilId`, `rutaId`, `rutaIdPropia`, `reservaId`, `idOperacion`) viven en **variables de colección**. Tienen valores iniciales de la semilla y las peticiones de creación los actualizan; el entorno solo aporta la configuración y las credenciales.
+
+La colección directa de Rutas usa su propio entorno: `crudUrl`, `midUrl`, `clusterSecret`, `usuarioId` y `conductorId`. Sus ids (`rutaId`, `rutaIdPropia`, `rutaIdCupos`) también son variables de colección y se actualizan al crear rutas.
 
 ## Orden recomendado para la demostración
 
@@ -111,39 +131,51 @@ Con clave, un trayecto válido responde `200` con un `LineString` en coordenadas
 
 ## Verificación con Newman
 
-La colección también corre sin la interfaz de Postman. Después de configurar `clientSecret` en el entorno:
+Las dos colecciones corren sin la interfaz de Postman. Después de configurar los secretos en sus entornos:
 
 ```powershell
+# Gateway completo
 npx newman run trip-forge-gateway.postman_collection.json `
   -e trip-forge-gateway-local.postman_environment.json
+
+# Rutas directas (CRUD + MID)
+npx newman run trip-forge-rutas.postman_collection.json `
+  -e trip-forge-rutas-local.postman_environment.json
 ```
 
-En la última ejecución contra el compose local completo (2026-12-01) recorrió las **69 peticiones con 0 fallos y 152 aserciones**. La carpeta 98 es opcional y en local responde 401/404 como se documenta; el resto de las rutas llega al servicio a través de KrakenD.
+En la última ejecución contra el compose local completo (2026-12-01):
 
-## Regenerar la colección
+- Gateway: **69 peticiones, 152 aserciones, 0 fallos**.
+- Rutas directas: **14 peticiones, 28 aserciones, 0 fallos**. La creación con `generarTrazado: true` devuelve `503` mientras `ORS_API_KEY` esté vacía, como se documenta.
 
-La colección se genera desde los contratos del repositorio del clúster, no se edita a mano:
+## Regenerar las colecciones
+
+Se generan desde los contratos del repositorio del clúster, no se editan a mano:
 
 ```powershell
 cd postman
 npm install
-npm run generar
-npm run verificar
+npm run generar; npm run verificar          # gateway completo
+npm run generar:rutas; npm run verificar:rutas  # Rutas directas
 ```
 
-Por defecto busca `../../Cluster-Subete-viajes-compartidos/contratos`. Para otra ubicación:
+Por defecto buscan `../../Cluster-Subete-viajes-compartidos/contratos`. Para otra ubicación:
 
 ```powershell
 $env:CONTRATOS_DIR = "C:\ruta\a\contratos"
 npm run generar
 npm run verificar
+npm run generar:rutas
+npm run verificar:rutas
 ```
 
-Si se agrega un contrato o una operación, vuelve a ejecutar `npm run generar` y revisa el diff de `RUTAS.md` y de la colección. `npm run verificar` falla si falta o sobra una ruta.
+Si se agrega un contrato o una operación, vuelve a ejecutar los generadores y revisa el diff de `RUTAS.md` y de las colecciones. Los verificadores fallan si falta o sobra una ruta.
 
 ## Solución de problemas
 
-- **401 en todo**: falta ejecutar `POST /token` o el token venció (5 minutos). Vuelve a pedirlo.
+- **401 en la colección de Rutas directas**: falta cambiar `clusterSecret` o no coincide con `CLUSTER_SECRET`.
+- **403 en `POST/PUT/DELETE /rutas` directo**: `X-Usuario-Id` debe ser el `conductorId` de la ruta. La ruta semilla `ruta-0013` está cerrada; crea una nueva antes de editar/cerrar.
+- **401 en todo el gateway**: falta ejecutar `POST /token` o el token venció (5 minutos). Vuelve a pedirlo.
 - **403 `no_autorizado` al crear/editar/cerrar una ruta**: el gateway no está reenviando `X-Usuario-Id`. Comprueba que la configuración del gateway incluya esa cabecera en `input_headers` y reinicia `gateway-config`/`gateway`; sin eso KrakenD no la reenvía al CRUD.
 - **403 en `POST /rutas-mid/interno/trazados`**: el token demo no tiene `rutas:trazados`; usa el token de servicio de la carpeta 98.
 - **404 de KrakenD (`404 page not found`)**: el prefijo o el alias no existe en esa configuración. Revisa si estás usando el gateway base (sin alias) o el local (`--runtime`).

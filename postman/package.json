@@ -6,7 +6,9 @@
   "description": "Genera y valida la colección Postman del gateway del clúster Súbete.",
   "scripts": {
     "generar": "node generar-coleccion.mjs",
-    "verificar": "node verificar-coleccion.mjs"
+    "verificar": "node verificar-coleccion.mjs",
+    "generar:rutas": "node generar-coleccion-rutas.mjs",
+    "verificar:rutas": "node verificar-coleccion-rutas.mjs"
   },
   "dependencies": {
     "yaml": "^2.9.1"
