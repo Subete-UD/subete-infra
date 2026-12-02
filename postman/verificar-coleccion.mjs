@@ -67,8 +67,17 @@ esperadas.add(rutas("get", "/__health"));
 const coleccion = JSON.parse(fs.readFileSync(coleccionPath, "utf8"));
 const encontradas = new Map();
 const encontradasOpcionales = new Set();
+const variantesCreacion = new Map();
 const nombres = new Set();
 let peticionesCubiertas = 0;
+
+function leerCuerpo(item) {
+  try {
+    return JSON.parse(item.request.body?.raw || "null");
+  } catch {
+    return null;
+  }
+}
 
 function recorrer(items, dentroDeComprobaciones = false, dentroDeOpcionales = false) {
   for (const item of items) {
@@ -94,6 +103,13 @@ function recorrer(items, dentroDeComprobaciones = false, dentroDeOpcionales = fa
       continue;
     }
     encontradas.set(clave, (encontradas.get(clave) || 0) + 1);
+    if (metodo === "POST" && (ruta === "/rutas-crud/rutas" || ruta === "/rutas")) {
+      const cuerpo = leerCuerpo(item);
+      const variantes = variantesCreacion.get(clave) || { manual: false, automatica: false };
+      if (cuerpo?.generarTrazado === true && cuerpo.trazado === undefined) variantes.automatica = true;
+      else if (cuerpo?.trazado) variantes.manual = true;
+      variantesCreacion.set(clave, variantes);
+    }
     peticionesCubiertas += 1;
   }
 }
@@ -101,7 +117,13 @@ recorrer(coleccion.item || []);
 
 const faltantes = [...esperadas].filter((ruta) => !encontradas.has(ruta)).sort();
 const sobrantes = [...encontradas.keys()].filter((ruta) => !esperadas.has(ruta)).sort();
-const duplicadas = [...encontradas.entries()].filter(([, n]) => n > 1).map(([ruta]) => ruta).sort();
+const duplicadasEsperadas = new Set(["POST /rutas-crud/rutas", "POST /rutas"]);
+const duplicadas = [...encontradas.entries()].filter(([, n]) => n > 1);
+const duplicadasInesperadas = duplicadas.filter(([ruta]) => !duplicadasEsperadas.has(ruta));
+const crearConVariantes = [...encontradas.keys()].filter((ruta) => duplicadasEsperadas.has(ruta));
+const variantesFaltantes = crearConVariantes
+  .map((ruta) => ({ ruta, variantes: variantesCreacion.get(ruta) || {} }))
+  .filter(({ variantes }) => !variantes.manual || !variantes.automatica);
 const internasFaltantes = [...internas].filter((ruta) => !encontradasOpcionales.has(ruta)).sort();
 
 console.log(`Contratos: ${archivos.length}`);
@@ -109,6 +131,9 @@ console.log(`Rutas locales esperadas: ${esperadas.size}`);
 console.log(`Peticiones locales cubiertas: ${peticionesCubiertas}`);
 console.log(`Rutas locales únicas en la colección: ${encontradas.size}`);
 console.log(`Rutas internas opcionales: ${internas.size}`);
+for (const [ruta, v] of variantesCreacion) {
+  console.log(`Variantes de ${ruta}: manual=${v.manual ? "sí" : "no"}, automática=${v.automatica ? "sí" : "no"}`);
+}
 
 if (faltantes.length) {
   console.error("\nFaltan en la colección:");
@@ -121,8 +146,24 @@ if (sobrantes.length) {
   process.exitCode = 1;
 }
 if (duplicadas.length) {
-  console.warn("\nRutas con más de una petición (se esperaba solo /token):");
-  for (const ruta of duplicadas) console.warn(`  - ${ruta}`);
+  console.warn("\nPeticiones repetidas:");
+  for (const [ruta, n] of duplicadas) {
+    const esperada = duplicadasEsperadas.has(ruta);
+    console.warn(`  - ${ruta} (${n})${esperada ? " — variantes de creación" : ""}`);
+  }
+}
+if (duplicadasInesperadas.length) {
+  console.error("\nRutas repetidas sin ser las dos variantes de creación:");
+  for (const [ruta] of duplicadasInesperadas) console.error(`  - ${ruta}`);
+  process.exitCode = 1;
+}
+if (variantesFaltantes.length) {
+  console.error("\nFaltan variantes de creación (con trazado manual y con generarTrazado):");
+  for (const { ruta, variantes } of variantesFaltantes) {
+    const tiene = [variantes.manual ? "manual" : null, variantes.automatica ? "automática" : null].filter(Boolean);
+    console.error(`  - ${ruta}: ${tiene.length ? `solo ${tiene.join(" y ")}` : "ninguna"}`);
+  }
+  process.exitCode = 1;
 }
 if (internasFaltantes.length) {
   console.error("\nFaltan rutas internas en la carpeta opcional 98:");

@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "c7a1d2e3-4f50-4612-8b9c-0d1e2f3a4b50",
     "name": "Súbete — Rutas CRUD y MID (directo)",
-    "description": "Colección específica de las APIs de **Rutas**. Llama directo a `rutas-crud` (`8081`) y `rutas-mid` (`8082`), sin pasar por KrakenD.\n\n### Qué incluye\n- Las 7 operaciones del CRUD (8 peticiones: dos variantes de creación): salud, listado, creación manual, creación con `generarTrazado`, detalle, edición, cupos y cierre.\n- Las 4 operaciones del MID: salud, trazado con openrouteservice, búsqueda de rutas compatibles y panel del conductor.\n- Dos comprobaciones negativas para verificar `X-Gateway-Secret`.\n\n### Cómo usarla\n1. Importa esta colección y `trip-forge-rutas-local.postman_environment.json`.\n2. Cambia `clusterSecret` por el valor de `CLUSTER_SECRET` de tu `.env.cluster`.\n3. Ejecuta `00. Salud` y luego `01. CRUD directo` / `02. MID directo`.\n4. Para `POST /rutas` con `generarTrazado: true` el MID necesita `ORS_API_KEY`; sin clave responde 503 y el CRUD también.\n\nLa colección del gateway completo es `trip-forge-gateway.postman_collection.json`. Esta colección no usa tokens JWT.",
+    "description": "Colección específica de las APIs de **Rutas**. Llama directo a `rutas-crud` (`8081`) y `rutas-mid` (`8082`), sin pasar por KrakenD.\n\n### Qué incluye\n- Las 7 operaciones del CRUD (8 peticiones: dos variantes de creación): salud, listado, publicación con trazado manual, publicación con `generarTrazado: true`, detalle, edición, cupos y cierre.\n- Las 4 operaciones del MID: salud, trazado con openrouteservice, búsqueda de rutas compatibles y panel del conductor.\n- Dos comprobaciones negativas para verificar `X-Gateway-Secret`.\n\n### Publicar una ruta: dos modos\n- **Con trazado propio:** envía `trazado` (un `LineString`) y omite `generarTrazado`. No usa openrouteservice.\n- **Con trazado automático:** omite `trazado` y envía `generarTrazado: true`. El CRUD llama al MID y este genera la geometría con openrouteservice.\n- Si el CRUD corre con `MID_URL`, llama al MID directo con `X-Gateway-Secret`. Si corre con `GATEWAY_URL` (clúster), pide un token `client_credentials` con `MID_CLIENT_ID`/`MID_CLIENT_SECRET` y usa `POST /rutas-mid/interno/trazados` por el gateway.\n\n### Cómo usarla\n1. Importa esta colección y `trip-forge-rutas-local.postman_environment.json`.\n2. Cambia `clusterSecret` por el valor de `CLUSTER_SECRET` de tu `.env.cluster`.\n3. Ejecuta `00. Salud` y luego `01. CRUD directo` / `02. MID directo`.\n4. Para `POST /rutas` con `generarTrazado: true` el MID necesita `ORS_API_KEY`; sin clave responde 503.\n\nLa colección del gateway completo es `trip-forge-gateway.postman_collection.json`. Esta colección no usa tokens JWT.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -163,7 +163,7 @@
     },
     {
       "name": "01. CRUD directo (8081)",
-      "description": "Operaciones del CRUD con `X-Gateway-Secret`. Las escrituras usan `X-Usuario-Id`.",
+      "description": "Operaciones del CRUD con `X-Gateway-Secret`. Las escrituras usan `X-Usuario-Id`. `POST /rutas` aparece dos veces para mostrar la publicación con `trazado` manual y con `generarTrazado: true`.",
       "item": [
         {
           "name": "GET /rutas — Listar",
@@ -284,7 +284,7 @@
               ],
               "query": []
             },
-            "description": "Crea una ruta enviando un `LineString` ya calculado. Captura `rutaId` y `rutaIdPropia`.",
+            "description": "Crea una ruta enviando un `LineString` ya calculado en `trazado` y sin `generarTrazado`. No consume openrouteservice, pero sí exige `X-Gateway-Secret` y `X-Usuario-Id`. Captura `rutaId` y `rutaIdPropia`.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"conductorId\": \"{{usuarioId}}\",\n  \"origen\": {\n    \"nombre\": \"Chapinero\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0645,\n        4.6486\n      ]\n    }\n  },\n  \"destino\": {\n    \"nombre\": \"Universidad\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0415,\n        4.7012\n      ]\n    }\n  },\n  \"trazado\": {\n    \"type\": \"LineString\",\n    \"coordinates\": [\n      [\n        -74.0645,\n        4.6486\n      ],\n      [\n        -74.06,\n        4.665\n      ],\n      [\n        -74.0415,\n        4.7012\n      ]\n    ]\n  },\n  \"salida\": \"{{salidaRuta}}\",\n  \"cuposTotales\": 3,\n  \"precioTotal\": 12000\n}",
@@ -345,7 +345,7 @@
               ],
               "query": []
             },
-            "description": "Pide al MID que genere el trazado con openrouteservice. No envía `trazado`. Sin `ORS_API_KEY` el CRUD responde 503.",
+            "description": "Crea una ruta sin `trazado` y con `generarTrazado: true`. El CRUD genera la geometría: con `MID_URL` llama al MID directo usando `X-Gateway-Secret`; con `GATEWAY_URL` pide un token `client_credentials` (`rutas-crud`, alcance `rutas:trazados`) y usa la ruta interna por el gateway. Sin `ORS_API_KEY` en el MID responde 503; un trayecto imposible responde 422.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"conductorId\": \"{{usuarioId}}\",\n  \"origen\": {\n    \"nombre\": \"Chapinero\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0645,\n        4.6486\n      ]\n    }\n  },\n  \"destino\": {\n    \"nombre\": \"Universidad\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0415,\n        4.7012\n      ]\n    }\n  },\n  \"generarTrazado\": true,\n  \"salida\": \"{{salidaRuta}}\",\n  \"cuposTotales\": 3,\n  \"precioTotal\": 12000\n}",
@@ -544,7 +544,7 @@
     },
     {
       "name": "02. MID directo (8082)",
-      "description": "Búsqueda, panel y generación de trazados. El MID exige `X-Gateway-Secret`.",
+      "description": "Búsqueda, panel y generación de trazados. El MID exige `X-Gateway-Secret`. La ruta interna la llama el CRUD cuando publica con `generarTrazado: true`.",
       "item": [
         {
           "name": "POST /interno/trazados — openrouteservice",
@@ -584,7 +584,7 @@
               ],
               "query": []
             },
-            "description": "Genera un `LineString` con openrouteservice. Sin `ORS_API_KEY` responde 503; un trayecto imposible responde 422.",
+            "description": "Genera un `LineString` con openrouteservice. El CRUD la usa para la publicación automática: directo con `MID_URL` y `X-Gateway-Secret`, o por el gateway con un token de servicio cuando está configurado `GATEWAY_URL`. Sin `ORS_API_KEY` responde 503; un trayecto imposible responde 422.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"origen\": {\n    \"type\": \"Point\",\n    \"coordinates\": [\n      -74.0645,\n      4.6486\n    ]\n  },\n  \"destino\": {\n    \"type\": \"Point\",\n    \"coordinates\": [\n      -74.0415,\n      4.7012\n    ]\n  }\n}",

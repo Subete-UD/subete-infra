@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "b9f4f6a1-5a7e-4f4e-9d1a-6f5c3b2a1d10",
     "name": "Súbete — Gateway del clúster",
-    "description": "Colección para recorrer **todas las rutas posibles del gateway** del clúster Súbete (KrakenD).\n\nCubre 34 rutas prefijadas (6 contratos, más las dos rutas de salud de Reservas; la operación de trazados se cuenta aparte en la carpeta 98), 28 alias locales del modo `--runtime`, `POST /token` y `GET /__health`: **64 rutas únicas**. La colección tiene 67 peticiones principales (las 64 rutas más 3 comprobaciones negativas) y 2 peticiones opcionales en la carpeta 98: **69 peticiones** en total.\n\n### Cómo usarla\n1. Importa `trip-forge-gateway.postman_collection.json` y `trip-forge-gateway-local.postman_environment.json`.\n2. Selecciona el entorno **Súbete — Gateway local** y cambia `clientSecret` por el valor de `DEMO_SECRET` de tu `.env.cluster`.\n3. Ejecuta **00. Gateway y autenticación → POST /token**. El script guarda el JWT en `{{token}}`.\n4. Recorre las carpetas de servicios. Las peticiones de creación capturan `{{rutaId}}`, `{{perfilId}}`, `{{reservaId}}` e `{{idOperacion}}` para las siguientes.\n\n### Convenciones\n- `{{gatewayUrl}}` por defecto es `http://127.0.0.1:8080`; cámbialo si usas Azure u otro host.\n- Las rutas protegidas usan `Authorization: Bearer {{token}}`; las públicas están en `noauth`.\n- Los alias de **07. Alias directos** solo existen con la configuración local del gateway (`--runtime` o `configurar-local.js`). En la configuración base usa la ruta prefijada equivalente.\n- `POST /rutas-mid/interno/trazados` exige `rutas:trazados`; ejecuta el **token de servicio** de la carpeta 98. Compose requiere que el cliente rutas-crud tenga configurado RUTAS_CRUD_SECRET.\n- El `404` propio de KrakenD es texto plano (`404 page not found`); el de un servicio puede traer JSON o su propio HTML.\n\nLa colección se genera desde los contratos con `npm run generar` en esta carpeta; `npm run verificar` comprueba la cobertura contra los mismos contratos.",
+    "description": "Colección para recorrer **todas las rutas posibles del gateway** del clúster Súbete (KrakenD).\n\nCubre 34 rutas prefijadas (6 contratos, más las dos rutas de salud de Reservas; la operación de trazados se cuenta aparte en la carpeta 98), 28 alias locales del modo `--runtime`, `POST /token` y `GET /__health`: **64 rutas únicas** (más la interna de la carpeta 98). La colección tiene 69 peticiones principales (las 64 rutas, 2 variantes de creación y 3 comprobaciones negativas) y 2 peticiones opcionales en la carpeta 98: **71 peticiones** en total.\n\n### Publicar una ruta: dos modos\n- **Con trazado propio:** envía `trazado` (un `LineString`) y omite `generarTrazado`, o envíalo en `false`.\n- **Con trazado automático:** omite `trazado` y envía `generarTrazado: true`. El CRUD pide un token de servicio al emisor (`rutas-crud`, alcance `rutas:trazados`) y llama al MID por KrakenD; el MID genera el `LineString` con openrouteservice.\n- Cada carpeta de Rutas incluye las dos variantes de `POST /rutas` (prefijada y alias). Sin `ORS_API_KEY` el modo automático responde `503`; un trayecto imposible responde `422`.\n\n### Cómo usarla\n1. Importa `trip-forge-gateway.postman_collection.json` y `trip-forge-gateway-local.postman_environment.json`.\n2. Selecciona el entorno **Súbete — Gateway local** y cambia `clientSecret` por el valor de `DEMO_SECRET` de tu `.env.cluster`.\n3. Ejecuta **00. Gateway y autenticación → POST /token**. El script guarda el JWT en `{{token}}`.\n4. Recorre las carpetas de servicios. Las peticiones de creación capturan `{{rutaId}}`, `{{perfilId}}`, `{{reservaId}}` e `{{idOperacion}}` para las siguientes.\n\n### Convenciones\n- `{{gatewayUrl}}` por defecto es `http://127.0.0.1:8080`; cámbialo si usas Azure u otro host.\n- Las rutas protegidas usan `Authorization: Bearer {{token}}`; las públicas están en `noauth`.\n- Los alias de **07. Alias directos** solo existen con la configuración local del gateway (`--runtime` o `configurar-local.js`). En la configuración base usa la ruta prefijada equivalente.\n- `POST /rutas-mid/interno/trazados` es la operación interna: el CRUD pide el alcance `rutas:trazados` al emisor y la usa al publicar con `generarTrazado: true`; la carpeta 98 permite probarla por separado con el cliente `rutas-crud` (`RUTAS_CRUD_SECRET`).\n- El `404` propio de KrakenD es texto plano (`404 page not found`); el de un servicio puede traer JSON o su propio HTML.\n\nLa colección se genera desde los contratos con `npm run generar` en esta carpeta; `npm run verificar` comprueba la cobertura contra los mismos contratos.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -238,7 +238,7 @@
     },
     {
       "name": "01. Rutas CRUD",
-      "description": "Rutas con prefijo `/rutas-crud` del gateway. 7 peticiones.",
+      "description": "Rutas con prefijo `/rutas-crud` del gateway. 8 peticiones. `POST /rutas` aparece dos veces para documentar la publicación con `trazado` manual y con `generarTrazado: true`.",
       "item": [
         {
           "name": "GET /rutas-crud/health — Comprueba que el proceso HTTP responde",
@@ -343,7 +343,7 @@
           }
         },
         {
-          "name": "POST /rutas-crud/rutas — Publica una ruta con su trazado",
+          "name": "POST /rutas-crud/rutas — Publica una ruta con trazado manual",
           "event": [
             {
               "listen": "test",
@@ -386,10 +386,67 @@
               ],
               "query": []
             },
-            "description": "**Ruta del gateway:** `POST /rutas-crud/rutas`\n**Servicio:** `rutas-crud` · **Operación:** `crearRuta`\n**Alcance:** `rutas:escribir`\n\n**Publica una ruta con su trazado**\n\nCrea la ruta en estado `abierta` con `cuposDisponibles` igual a\n`cuposTotales`. El identificador, la disponibilidad inicial y el estado\nlos asigna el servidor.\n\nCon `generarTrazado: true` se omite `trazado`: el CRUD solicita al MID\nun LineString vial generado por openrouteservice. El MID usa un plazo\ntotal de `ORS_TIMEOUT_MS`, un reintento para fallos transitorios y una\ncaché por coordenadas y perfil durante `ORS_CACHE_TTL_S`. Si falla sin\ncaché responde 503; el cliente puede repetir la publicación enviando\nun trazado válido. Si no existe un trayecto vial responde 422.\n\nRechaza `cuposTotales` fuera de 1 a 6, `precioTotal` negativo, `salida`\nque no sea futura, coordenadas fuera de rango y trazados con menos de\ndos puntos.\n\nSi la petición trae `X-Usuario-Id`, debe coincidir con `conductorId`;\nen caso contrario responde 403 `no_autorizado`.\n\n**Respuestas documentadas:** `201`, `400`, `401`, `403`, `422`, `500`, `503`",
+            "description": "**Ruta del gateway:** `POST /rutas-crud/rutas`\n**Servicio:** `rutas-crud` · **Operación:** `crearRuta`\n**Alcance:** `rutas:escribir`\n\n**Publica una ruta con el trazado que envía el cliente**\n\nEnvía un `LineString` en `trazado` y omite `generarTrazado` (o envíalo en `false`). Esta variante no consume openrouteservice ni el alcance `rutas:trazados`, así que funciona sin `ORS_API_KEY`. La otra petición de la carpeta publica la misma ruta sin `trazado` y con `generarTrazado: true`.\n\nLa colección documenta **las dos formas de publicar**: con un `trazado` propio o con `generarTrazado: true` para que el CRUD lo genere automáticamente.\n\n**Reglas del contrato**\n\nCrea la ruta en estado `abierta` con `cuposDisponibles` igual a\n`cuposTotales`. El identificador, la disponibilidad inicial y el estado\nlos asigna el servidor.\n\nCon `generarTrazado: true` se omite `trazado`: el CRUD solicita al MID\nun LineString vial generado por openrouteservice. El MID usa un plazo\ntotal de `ORS_TIMEOUT_MS`, un reintento para fallos transitorios y una\ncaché por coordenadas y perfil durante `ORS_CACHE_TTL_S`. Si falla sin\ncaché responde 503; el cliente puede repetir la publicación enviando\nun trazado válido. Si no existe un trayecto vial responde 422.\n\nRechaza `cuposTotales` fuera de 1 a 6, `precioTotal` negativo, `salida`\nque no sea futura, coordenadas fuera de rango y trazados con menos de\ndos puntos.\n\nSi la petición trae `X-Usuario-Id`, debe coincidir con `conductorId`;\nen caso contrario responde 403 `no_autorizado`.\n\n**Respuestas documentadas:** `201`, `400`, `401`, `403`, `422`, `500`, `503`",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"conductorId\": \"{{usuarioId}}\",\n  \"origen\": {\n    \"nombre\": \"Chapinero\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0645,\n        4.6486\n      ]\n    }\n  },\n  \"destino\": {\n    \"nombre\": \"Universidad\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0415,\n        4.7012\n      ]\n    }\n  },\n  \"trazado\": {\n    \"type\": \"LineString\",\n    \"coordinates\": [\n      [\n        -74.0645,\n        4.6486\n      ],\n      [\n        -74.06,\n        4.665\n      ],\n      [\n        -74.0415,\n        4.7012\n      ]\n    ]\n  },\n  \"salida\": \"{{salidaRuta}}\",\n  \"cuposTotales\": 3,\n  \"precioTotal\": 12000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /rutas-crud/rutas — Publica una ruta con trazado automático",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const b = pm.response.json();",
+                  "  if (b.id) {",
+                  "    pm.collectionVariables.set(\"rutaId\", b.id);",
+                  "    pm.collectionVariables.set(\"rutaIdPropia\", b.id);",
+                  "  }",
+                  "}",
+                  "pm.test(\"Ruta creada o dependencia vial no disponible\", () => pm.expect([201, 400, 401, 403, 422, 503]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Usuario-Id",
+                "value": "{{usuarioId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/rutas-crud/rutas",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "rutas-crud",
+                "rutas"
+              ],
+              "query": []
+            },
+            "description": "**Ruta del gateway:** `POST /rutas-crud/rutas`\n**Servicio:** `rutas-crud` · **Operación:** `crearRuta`\n**Alcance:** `rutas:escribir`\n\n**Publica una ruta y deja que el CRUD genere el trazado**\n\nEnvía `generarTrazado: true` y omite `trazado`. El CRUD valida el resto, pide un token por `client_credentials` al emisor con `MID_CLIENT_ID=rutas-crud` y `MID_CLIENT_SECRET=RUTAS_CRUD_SECRET` (alcance `rutas:trazados`) y llama a `POST /rutas-mid/interno/trazados` a través de KrakenD. Sin `ORS_API_KEY` en el MID, o si el CRUD no logra autenticarse, responde `503`; un trayecto imposible responde `422`. Si falla, el cliente puede reintentar con la variante de trazado manual.\n\nLa colección documenta **las dos formas de publicar**: con un `trazado` propio o con `generarTrazado: true` para que el CRUD lo genere automáticamente.\n\n**Reglas del contrato**\n\nCrea la ruta en estado `abierta` con `cuposDisponibles` igual a\n`cuposTotales`. El identificador, la disponibilidad inicial y el estado\nlos asigna el servidor.\n\nCon `generarTrazado: true` se omite `trazado`: el CRUD solicita al MID\nun LineString vial generado por openrouteservice. El MID usa un plazo\ntotal de `ORS_TIMEOUT_MS`, un reintento para fallos transitorios y una\ncaché por coordenadas y perfil durante `ORS_CACHE_TTL_S`. Si falla sin\ncaché responde 503; el cliente puede repetir la publicación enviando\nun trazado válido. Si no existe un trayecto vial responde 422.\n\nRechaza `cuposTotales` fuera de 1 a 6, `precioTotal` negativo, `salida`\nque no sea futura, coordenadas fuera de rango y trazados con menos de\ndos puntos.\n\nSi la petición trae `X-Usuario-Id`, debe coincidir con `conductorId`;\nen caso contrario responde 403 `no_autorizado`.\n\n**Respuestas documentadas:** `201`, `400`, `401`, `403`, `422`, `500`, `503`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"conductorId\": \"{{usuarioId}}\",\n  \"origen\": {\n    \"nombre\": \"Chapinero\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0645,\n        4.6486\n      ]\n    }\n  },\n  \"destino\": {\n    \"nombre\": \"Universidad\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0415,\n        4.7012\n      ]\n    }\n  },\n  \"generarTrazado\": true,\n  \"salida\": \"{{salidaRuta}}\",\n  \"cuposTotales\": 3,\n  \"precioTotal\": 12000\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1554,7 +1611,7 @@
       "item": [
         {
           "name": "Rutas CRUD",
-          "description": "6 alias sin prefijo. Solo existen con la configuración local del gateway (`--runtime`).",
+          "description": "6 rutas sin prefijo en 7 peticiones. Solo existen con la configuración local del gateway (`--runtime`). `POST /rutas` también tiene las dos variantes de creación.",
           "item": [
             {
               "name": "GET /rutas — Lista rutas con filtros y paginación (alias)",
@@ -1625,7 +1682,7 @@
               }
             },
             {
-              "name": "POST /rutas — Publica una ruta con su trazado (alias)",
+              "name": "POST /rutas — Publica una ruta con trazado manual (alias)",
               "event": [
                 {
                   "listen": "test",
@@ -1667,10 +1724,66 @@
                   ],
                   "query": []
                 },
-                "description": "**Ruta del gateway:** `POST /rutas`\n**Servicio:** `rutas-crud` · **Operación:** `crearRuta`\n**Alcance:** `rutas:escribir`\n\nAlias sin prefijo de `POST /rutas-crud/rutas`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Publica una ruta con su trazado**\n\nCrea la ruta en estado `abierta` con `cuposDisponibles` igual a\n`cuposTotales`. El identificador, la disponibilidad inicial y el estado\nlos asigna el servidor.\n\nCon `generarTrazado: true` se omite `trazado`: el CRUD solicita al MID\nun LineString vial generado por openrouteservice. El MID usa un plazo\ntotal de `ORS_TIMEOUT_MS`, un reintento para fallos transitorios y una\ncaché por coordenadas y perfil durante `ORS_CACHE_TTL_S`. Si falla sin\ncaché responde 503; el cliente puede repetir la publicación enviando\nun trazado válido. Si no existe un trayecto vial responde 422.\n\nRechaza `cuposTotales` fuera de 1 a 6, `precioTotal` negativo, `salida`\nque no sea futura, coordenadas fuera de rango y trazados con menos de\ndos puntos.\n\nSi la petición trae `X-Usuario-Id`, debe coincidir con `conductorId`;\nen caso contrario responde 403 `no_autorizado`.\n\n**Respuestas documentadas:** `201`, `400`, `401`, `403`, `422`, `500`, `503`",
+                "description": "**Ruta del gateway:** `POST /rutas`\n**Servicio:** `rutas-crud` · **Operación:** `crearRuta`\n**Alcance:** `rutas:escribir`\n\nAlias sin prefijo de `POST /rutas-crud/rutas`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Publica una ruta con el trazado que envía el cliente**\n\nEnvía un `LineString` en `trazado` y omite `generarTrazado` (o envíalo en `false`). Esta variante no consume openrouteservice ni el alcance `rutas:trazados`, así que funciona sin `ORS_API_KEY`. La otra petición de la carpeta publica la misma ruta sin `trazado` y con `generarTrazado: true`.\n\nLa colección documenta **las dos formas de publicar**: con un `trazado` propio o con `generarTrazado: true` para que el CRUD lo genere automáticamente.\n\n**Reglas del contrato**\n\nCrea la ruta en estado `abierta` con `cuposDisponibles` igual a\n`cuposTotales`. El identificador, la disponibilidad inicial y el estado\nlos asigna el servidor.\n\nCon `generarTrazado: true` se omite `trazado`: el CRUD solicita al MID\nun LineString vial generado por openrouteservice. El MID usa un plazo\ntotal de `ORS_TIMEOUT_MS`, un reintento para fallos transitorios y una\ncaché por coordenadas y perfil durante `ORS_CACHE_TTL_S`. Si falla sin\ncaché responde 503; el cliente puede repetir la publicación enviando\nun trazado válido. Si no existe un trayecto vial responde 422.\n\nRechaza `cuposTotales` fuera de 1 a 6, `precioTotal` negativo, `salida`\nque no sea futura, coordenadas fuera de rango y trazados con menos de\ndos puntos.\n\nSi la petición trae `X-Usuario-Id`, debe coincidir con `conductorId`;\nen caso contrario responde 403 `no_autorizado`.\n\n**Respuestas documentadas:** `201`, `400`, `401`, `403`, `422`, `500`, `503`",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"conductorId\": \"{{usuarioId}}\",\n  \"origen\": {\n    \"nombre\": \"Chapinero\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0645,\n        4.6486\n      ]\n    }\n  },\n  \"destino\": {\n    \"nombre\": \"Universidad\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0415,\n        4.7012\n      ]\n    }\n  },\n  \"trazado\": {\n    \"type\": \"LineString\",\n    \"coordinates\": [\n      [\n        -74.0645,\n        4.6486\n      ],\n      [\n        -74.06,\n        4.665\n      ],\n      [\n        -74.0415,\n        4.7012\n      ]\n    ]\n  },\n  \"salida\": \"{{salidaRuta}}\",\n  \"cuposTotales\": 3,\n  \"precioTotal\": 12000\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "POST /rutas — Publica una ruta con trazado automático (alias)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 201) {",
+                      "  const b = pm.response.json();",
+                      "  if (b.id) {",
+                      "    pm.collectionVariables.set(\"rutaId\", b.id);",
+                      "    pm.collectionVariables.set(\"rutaIdPropia\", b.id);",
+                      "  }",
+                      "}",
+                      "pm.test(\"Ruta creada o dependencia vial no disponible\", () => pm.expect([201, 400, 401, 403, 422, 503]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Usuario-Id",
+                    "value": "{{usuarioId}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{gatewayUrl}}/rutas",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "rutas"
+                  ],
+                  "query": []
+                },
+                "description": "**Ruta del gateway:** `POST /rutas`\n**Servicio:** `rutas-crud` · **Operación:** `crearRuta`\n**Alcance:** `rutas:escribir`\n\nAlias sin prefijo de `POST /rutas-crud/rutas`. Solo existe si el gateway se generó en modo local (`--runtime` o `configurar-local.js`); en la configuración base hay que usar la ruta prefijada.\n\n**Publica una ruta y deja que el CRUD genere el trazado**\n\nEnvía `generarTrazado: true` y omite `trazado`. El CRUD valida el resto, pide un token por `client_credentials` al emisor con `MID_CLIENT_ID=rutas-crud` y `MID_CLIENT_SECRET=RUTAS_CRUD_SECRET` (alcance `rutas:trazados`) y llama a `POST /rutas-mid/interno/trazados` a través de KrakenD. Sin `ORS_API_KEY` en el MID, o si el CRUD no logra autenticarse, responde `503`; un trayecto imposible responde `422`. Si falla, el cliente puede reintentar con la variante de trazado manual.\n\nLa colección documenta **las dos formas de publicar**: con un `trazado` propio o con `generarTrazado: true` para que el CRUD lo genere automáticamente.\n\n**Reglas del contrato**\n\nCrea la ruta en estado `abierta` con `cuposDisponibles` igual a\n`cuposTotales`. El identificador, la disponibilidad inicial y el estado\nlos asigna el servidor.\n\nCon `generarTrazado: true` se omite `trazado`: el CRUD solicita al MID\nun LineString vial generado por openrouteservice. El MID usa un plazo\ntotal de `ORS_TIMEOUT_MS`, un reintento para fallos transitorios y una\ncaché por coordenadas y perfil durante `ORS_CACHE_TTL_S`. Si falla sin\ncaché responde 503; el cliente puede repetir la publicación enviando\nun trazado válido. Si no existe un trayecto vial responde 422.\n\nRechaza `cuposTotales` fuera de 1 a 6, `precioTotal` negativo, `salida`\nque no sea futura, coordenadas fuera de rango y trazados con menos de\ndos puntos.\n\nSi la petición trae `X-Usuario-Id`, debe coincidir con `conductorId`;\nen caso contrario responde 403 `no_autorizado`.\n\n**Respuestas documentadas:** `201`, `400`, `401`, `403`, `422`, `500`, `503`",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"conductorId\": \"{{usuarioId}}\",\n  \"origen\": {\n    \"nombre\": \"Chapinero\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0645,\n        4.6486\n      ]\n    }\n  },\n  \"destino\": {\n    \"nombre\": \"Universidad\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0415,\n        4.7012\n      ]\n    }\n  },\n  \"generarTrazado\": true,\n  \"salida\": \"{{salidaRuta}}\",\n  \"cuposTotales\": 3,\n  \"precioTotal\": 12000\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2642,7 +2755,7 @@
     },
     {
       "name": "98. Trazados con token de servicio",
-      "description": "Operación interna de trazados, protegida por el alcance `rutas:trazados`. Usa las credenciales del cliente rutas-crud.\n\nEl generador del repositorio del clúster (`generar-config.js --runtime`) sí las publica. Si despliegas con esa configuración, ejecuta el token de servicio y esta carpeta; en local es normal recibir `401` en el token y `404` en la ruta.",
+      "description": "Operación interna de trazados. El cliente `rutas-crud` pide el alcance `rutas:trazados` al emisor y la llama con ese token.\n\nNo hace falta ejecutar esta carpeta para el flujo normal: al publicar una ruta con `generarTrazado: true`, el CRUD pide su propio token al emisor y llama a esta operación por KrakenD. Úsala para probar el trazado aislado. En el compose local la ruta se publica y el cliente `rutas-crud` se registra con `RUTAS_CRUD_SECRET`; sin `ORS_API_KEY` la respuesta es `503`.",
       "item": [
         {
           "name": "POST /token — Token de servicio (rutas:trazados)",
@@ -2709,7 +2822,7 @@
                 "token"
               ]
             },
-            "description": "Pide un JWT con el flujo **Client Credentials** (`grant_type=client_credentials`).\n\nAl responder 200, el script guarda `access_token` en `{{tokenTrazados}}` para las operaciones internas.\n\nUsa las credenciales del cliente de servicio `rutas-crud` (`rutasCrudClientSecret` = `RUTAS_CRUD_SECRET`). Solo lo necesita `POST /rutas-mid/interno/trazados`.\n\n**Alcance solicitado:** rutas:trazados.\n\n**Respuestas documentadas:** `200`, `400` (`invalid_scope`), `401` (`invalid_client`).",
+            "description": "Pide un JWT con el flujo **Client Credentials** (`grant_type=client_credentials`).\n\nAl responder 200, el script guarda `access_token` en `{{tokenTrazados}}` para las operaciones internas.\n\nUsa las credenciales del cliente de servicio `rutas-crud` (`rutasCrudClientSecret` = `RUTAS_CRUD_SECRET`). Solo hace falta para probar `POST /rutas-mid/interno/trazados` por separado: al publicar con `generarTrazado: true`, el CRUD obtiene su propio token.\n\n**Alcance solicitado:** rutas:trazados.\n\n**Respuestas documentadas:** `200`, `400` (`invalid_scope`), `401` (`invalid_client`).",
             "auth": {
               "type": "noauth"
             }
@@ -2749,7 +2862,7 @@
               ],
               "query": []
             },
-            "description": "**Ruta del gateway:** `POST /rutas-mid/interno/trazados`\n**Servicio:** `rutas-mid` · **Operación:** `generarTrazadoVial`\n**Alcance:** `rutas:trazados`\n\nOperación interna: el cliente debe tener el alcance `rutas:trazados`. Usa el token de servicio de la carpeta **98. Trazados con token de servicio**; el token demo normalmente responde 403. Compose usa el cliente rutas-crud configurado con RUTAS_CRUD_SECRET.\n\n**Genera un LineString vial para el CRUD**\n\nOperación interna del CRUD. KrakenD exige el alcance rutas:trazados. Recibe extremos GeoJSON [longitud, latitud]. El CRUD valida el trazado antes de guardarlo. Una caída del proveedor sin caché devuelve 503; un trayecto imposible devuelve 422.\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `422`, `503`",
+            "description": "**Ruta del gateway:** `POST /rutas-mid/interno/trazados`\n**Servicio:** `rutas-mid` · **Operación:** `generarTrazadoVial`\n**Alcance:** token de servicio (`rutas:trazados`)\n\nOperación interna para el CRUD. El cliente `rutas-crud` pide el alcance `rutas:trazados` al emisor; en el flujo normal el CRUD obtiene ese token por su cuenta cuando se publica una ruta con `generarTrazado: true`. La carpeta **98** permite probar la operación por separado con un token de servicio.\n\n**Genera un LineString vial para el CRUD**\n\nOperación interna. Recibe extremos GeoJSON [longitud, latitud]. El CRUD valida el trazado antes de guardarlo. Una caída del proveedor sin caché devuelve 503; un trayecto imposible devuelve 422.\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `422`, `503`",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"origen\": {\n    \"type\": \"Point\",\n    \"coordinates\": [\n      -74.0645,\n      4.6486\n    ]\n  },\n  \"destino\": {\n    \"type\": \"Point\",\n    \"coordinates\": [\n      -74.0415,\n      4.7012\n    ]\n  }\n}",
@@ -2760,14 +2873,7 @@
               }
             },
             "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{tokenTrazados}}",
-                  "type": "string"
-                }
-              ]
+              "type": "noauth"
             }
           }
         }

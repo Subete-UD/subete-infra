@@ -1,12 +1,14 @@
 # Rutas del gateway
 
-Generado desde `../../Cluster-Subete-viajes-compartidos/contratos` con las reglas de `configurar-local.js` (rutas prefijadas y alias). La operación interna se lista aparte con las reglas de `generar-config.js --runtime`.
+Generado desde `../../Cluster-Subete-viajes-compartidos/contratos` con las reglas de `configurar-local.js` (rutas prefijadas y alias). La operación interna se lista aparte: la configuración local la publica y `generar-config.js --runtime` la omite.
 
 - **34** rutas prefijadas (incluye las dos rutas de salud de Reservas que agrega el generador; la operación de trazados se cuenta aparte en la carpeta 98).
 - **28** alias sin prefijo del modo local.
 - **2** rutas propias del gateway: `POST /token` y `GET /__health`.
-- **64 rutas locales únicas** en total.
-- **1** ruta interna opcional (`/interno/`), disponible solo en despliegues cuyo gateway la publica.
+- **64 rutas locales principales** en total (sin la interna).
+- **1** ruta interna (`/interno/`), publicada por la configuración local y omitida por `generar-config.js --runtime`.
+
+La colección repite `POST /rutas-crud/rutas` y `POST /rutas` (alias) para documentar las dos formas de publicar: con `trazado` manual o con `generarTrazado: true` para que lo genere el CRUD. El inventario cuenta rutas únicas, no peticiones.
 
 ## Rutas prefijadas
 
@@ -89,11 +91,11 @@ El gateway base (sin `--runtime`) no expone estos alias. Cada uno equivale a la 
 | `POST` | `/token` | pública |
 | `GET` | `/__health` | pública |
 
-## Ruta interna (opcional, no expuesta en el compose local)
+## Ruta interna (opcional)
 
-KrakenD publica solo `POST /rutas-mid/interno/trazados` entre las operaciones internas y exige `rutas:trazados`. La colección la deja en la carpeta **98. Trazados con token de servicio**.
+KrakenD publica solo `POST /rutas-mid/interno/trazados` entre las operaciones internas. El cliente `rutas-crud` pide el alcance `rutas:trazados` al emisor y llama a la operación con ese token. La configuración local (`configurar-local.js`) la registra y el emisor local incluye al cliente `rutas-crud` con `RUTAS_CRUD_SECRET`. La configuración de despliegue con `--runtime` la omite: si el CRUD del clúster usa `GATEWAY_URL`, el gateway debe publicarla para que `generarTrazado` funcione. La colección la deja en la carpeta **98. Trazados con token de servicio**.
 
 | Método | Ruta | Alcance |
 | --- | --- | --- |
-| `POST` | `/rutas-mid/interno/trazados` | `rutas:trazados` |
+| `POST` | `/rutas-mid/interno/trazados` | token de servicio |
 

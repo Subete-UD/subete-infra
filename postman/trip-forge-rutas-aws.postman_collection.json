@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "f205d045-a171-4b9c-a3d2-d15de1ec3c60",
     "name": "Súbete — Rutas en AWS (ECS)",
-    "description": "Pruebas directas de las APIs de Rutas en AWS ECS, sin gateway. Cubre las 7 operaciones del CRUD (con dos variantes de creación), las 3 del MID, la salud de ambos servicios y comprobaciones negativas.\n\n### Cómo usarla\n1. Crea un entorno privado en Postman y define `awsCrudUrl` y `awsMidUrl` con las URLs base HTTPS de ECS, sin barra final.\n2. Define `awsClusterSecret` con el secreto compartido del despliegue (mejor en el entorno, no en la colección).\n3. Ejecuta las carpetas en orden: `00. Salud` → `01. Rutas CRUD` → `02. Rutas MID` → `99. Comprobaciones`.\n4. `POST /rutas` guarda `rutaId`, `rutaIdPropia` y `rutaIdCupos`; el resto del flujo los usa. Si ejecutas una petición suelta, define el id a mano.\n5. `POST /rutas` con `generarTrazado` necesita `ORS_API_KEY` en el MID; sin ella responde 503. El panel depende del servicio de reputación.\n\n### Variables\n`awsCrudUrl`, `awsMidUrl`, `awsClusterSecret`, `usuarioId`, `conductorId`, `rutaId`, `rutaIdPropia`, `rutaIdCupos` y `rutaIdListada`. Las fechas (`manana`, `enUnaSemana`, `salidaRuta`, `salidaRutaEditada`) se calculan en el pre-request.\n\nTodas las escrituras conservan datos. Si ECS está pausado, arranca las tareas antes de probar.",
+    "description": "Pruebas directas de las APIs de Rutas en AWS ECS, sin gateway. Cubre las 7 operaciones del CRUD (con dos variantes de creación), las 3 del MID, la salud de ambos servicios y comprobaciones negativas.\n\n### Cómo usarla\n1. Crea un entorno privado en Postman y define `awsCrudUrl` y `awsMidUrl` con las URLs base HTTPS de ECS, sin barra final.\n2. Define `awsClusterSecret` con el secreto compartido del despliegue (mejor en el entorno, no en la colección).\n3. Ejecuta las carpetas en orden: `00. Salud` → `01. Rutas CRUD` → `02. Rutas MID` → `99. Comprobaciones`.\n4. `POST /rutas` guarda `rutaId`, `rutaIdPropia` y `rutaIdCupos`; el resto del flujo los usa. Si ejecutas una petición suelta, define el id a mano.\n5. `POST /rutas` tiene dos variantes: con `trazado` manual o con `generarTrazado: true` y sin `trazado`. La automática necesita `ORS_API_KEY` en el MID y credenciales de servicio en el CRUD (`GATEWAY_URL`, `MID_CLIENT_ID=rutas-crud`, `MID_CLIENT_SECRET=RUTAS_CRUD_SECRET`); si usa `MID_URL`, llama al MID directo con `X-Gateway-Secret`. El panel depende del servicio de reputación.\n\n### Variables\n`awsCrudUrl`, `awsMidUrl`, `awsClusterSecret`, `usuarioId`, `conductorId`, `rutaId`, `rutaIdPropia`, `rutaIdCupos` y `rutaIdListada`. Las fechas (`manana`, `enUnaSemana`, `salidaRuta`, `salidaRutaEditada`) se calculan en el pre-request.\n\nTodas las escrituras conservan datos. Si ECS está pausado, arranca las tareas antes de probar.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -167,7 +167,7 @@
     },
     {
       "name": "01. Rutas CRUD",
-      "description": "CRUD directo contra `rutas-crud`. Ejecuta en orden: `POST /rutas` guarda los ids que usan detalle, edición, cupos y cierre.",
+      "description": "CRUD directo contra `rutas-crud`. `POST /rutas` aparece dos veces: con `trazado` manual y con `generarTrazado: true`. Ejecuta en orden: la publicación guarda los ids que usan detalle, edición, cupos y cierre.",
       "item": [
         {
           "name": "GET /rutas — Listar",
@@ -277,7 +277,7 @@
               ],
               "query": []
             },
-            "description": "Crea una ruta con un `LineString` ya calculado. Al responder 201 guarda `rutaId`, `rutaIdPropia` y `rutaIdCupos` para detalle, edición, cupos y cierre.",
+            "description": "Crea una ruta con un `LineString` ya calculado en `trazado` y sin `generarTrazado`. No consume openrouteservice. Al responder 201 guarda `rutaId`, `rutaIdPropia` y `rutaIdCupos` para detalle, edición, cupos y cierre.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"conductorId\": \"{{usuarioId}}\",\n  \"origen\": {\n    \"nombre\": \"Chapinero\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0645,\n        4.6486\n      ]\n    }\n  },\n  \"destino\": {\n    \"nombre\": \"Universidad\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0415,\n        4.7012\n      ]\n    }\n  },\n  \"trazado\": {\n    \"type\": \"LineString\",\n    \"coordinates\": [\n      [\n        -74.0645,\n        4.6486\n      ],\n      [\n        -74.06,\n        4.665\n      ],\n      [\n        -74.0415,\n        4.7012\n      ]\n    ]\n  },\n  \"salida\": \"{{salidaRuta}}\",\n  \"cuposTotales\": 3,\n  \"precioTotal\": 12000\n}",
@@ -338,7 +338,7 @@
               ],
               "query": []
             },
-            "description": "Crea una ruta dejando que el MID genere el trazado. Requiere `ORS_API_KEY`; sin ella responde 503, y 422 si no hay camino.",
+            "description": "Crea una ruta sin `trazado` y con `generarTrazado: true`. El CRUD genera la geometría: con `GATEWAY_URL` pide un token de servicio (`rutas:trazados`) y llama a `/rutas-mid/interno/trazados` por el gateway; con `MID_URL` llama directo con `X-Gateway-Secret`. Requiere `ORS_API_KEY` en el MID; sin ella responde 503, y 422 si no hay camino.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"conductorId\": \"{{usuarioId}}\",\n  \"origen\": {\n    \"nombre\": \"Chapinero\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0645,\n        4.6486\n      ]\n    }\n  },\n  \"destino\": {\n    \"nombre\": \"Universidad\",\n    \"punto\": {\n      \"type\": \"Point\",\n      \"coordinates\": [\n        -74.0415,\n        4.7012\n      ]\n    }\n  },\n  \"generarTrazado\": true,\n  \"salida\": \"{{salidaRuta}}\",\n  \"cuposTotales\": 3,\n  \"precioTotal\": 12000\n}",

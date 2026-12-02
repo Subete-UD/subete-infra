@@ -181,6 +181,15 @@ const CUERPOS = {
     cuposTotales: 3,
     precioTotal: 12000,
   },
+  crearRutaAutomatica: {
+    conductorId: "{{usuarioId}}",
+    origen: { nombre: "Chapinero", punto: { type: "Point", coordinates: [-74.0645, 4.6486] } },
+    destino: { nombre: "Universidad", punto: { type: "Point", coordinates: [-74.0415, 4.7012] } },
+    generarTrazado: true,
+    salida: "{{salidaRuta}}",
+    cuposTotales: 3,
+    precioTotal: 12000,
+  },
   actualizarRuta: {
     origen: { nombre: "Chapinero", punto: { type: "Point", coordinates: [-74.0645, 4.6486] } },
     destino: { nombre: "Universidad", punto: { type: "Point", coordinates: [-74.0415, 4.7012] } },
@@ -377,7 +386,7 @@ function descripcionDeRuta(ruta) {
   const lineas = [];
   lineas.push(`**Ruta del gateway:** \`${metodo.toUpperCase()} ${ruta.url}\``);
   lineas.push(`**Servicio:** \`${servicio}\` · **Operación:** \`${operacionId}\``);
-  lineas.push(`**Alcance:** ${scopes.length ? scopes.map((s) => `\`${s}\``).join(", ") : "pública (sin token)"}`);
+  lineas.push(`**Alcance:** ${rutaContrato.startsWith("/interno/") ? "token de servicio (`rutas:trazados`)" : scopes.length ? scopes.map((s) => `\`${s}\``).join(", ") : "pública (sin token)"}`);
   if (tipo === "alias") {
     lineas.push("");
     lineas.push(`Alias sin prefijo de \`${metodo.toUpperCase()} /${servicio}${rutaContrato}\`. Solo existe si el gateway se generó en modo local (\`--runtime\` o \`configurar-local.js\`); en la configuración base hay que usar la ruta prefijada.`);
@@ -388,7 +397,7 @@ function descripcionDeRuta(ruta) {
   }
   if (rutaContrato.startsWith("/interno/")) {
     lineas.push("");
-    lineas.push("Operación interna: el cliente debe tener el alcance `rutas:trazados`. Usa el token de servicio de la carpeta **98. Trazados con token de servicio**; el token demo normalmente responde 403. Compose usa el cliente rutas-crud configurado con RUTAS_CRUD_SECRET.");
+    lineas.push("Operación interna para el CRUD. El cliente `rutas-crud` pide el alcance `rutas:trazados` al emisor; en el flujo normal el CRUD obtiene ese token por su cuenta cuando se publica una ruta con `generarTrazado: true`. La carpeta **98** permite probar la operación por separado con un token de servicio.");
   }
   if (op.summary) {
     lineas.push("");
@@ -409,6 +418,44 @@ function descripcionDeRuta(ruta) {
   }
   return lineas.join("\n");
 }
+
+// Las dos formas de publicar una ruta: con el trazado que dibuja el cliente o
+// dejando que el CRUD lo pida al MID con generarTrazado.
+function descripcionCrearRuta(ruta, automatica) {
+  const scopes = ruta.scopes || [];
+  const lineas = [
+    `**Ruta del gateway:** \`POST ${ruta.url}\``,
+    `**Servicio:** \`${ruta.servicio}\` · **Operación:** \`crearRuta\``,
+    `**Alcance:** ${scopes.length ? scopes.map((s) => `\`${s}\``).join(", ") : "pública (sin token)"}`,
+  ];
+  if (ruta.tipo === "alias") {
+    lineas.push("");
+    lineas.push(`Alias sin prefijo de \`POST /${ruta.servicio}${ruta.rutaContrato}\`. Solo existe si el gateway se generó en modo local (\`--runtime\` o \`configurar-local.js\`); en la configuración base hay que usar la ruta prefijada.`);
+  }
+  lineas.push("");
+  lineas.push(automatica
+    ? "**Publica una ruta y deja que el CRUD genere el trazado**"
+    : "**Publica una ruta con el trazado que envía el cliente**");
+  lineas.push("");
+  lineas.push(automatica
+    ? "Envía `generarTrazado: true` y omite `trazado`. El CRUD valida el resto, pide un token por `client_credentials` al emisor con `MID_CLIENT_ID=rutas-crud` y `MID_CLIENT_SECRET=RUTAS_CRUD_SECRET` (alcance `rutas:trazados`) y llama a `POST /rutas-mid/interno/trazados` a través de KrakenD. Sin `ORS_API_KEY` en el MID, o si el CRUD no logra autenticarse, responde `503`; un trayecto imposible responde `422`. Si falla, el cliente puede reintentar con la variante de trazado manual."
+    : "Envía un `LineString` en `trazado` y omite `generarTrazado` (o envíalo en `false`). Esta variante no consume openrouteservice ni el alcance `rutas:trazados`, así que funciona sin `ORS_API_KEY`. La otra petición de la carpeta publica la misma ruta sin `trazado` y con `generarTrazado: true`.");
+  lineas.push("");
+  lineas.push("La colección documenta **las dos formas de publicar**: con un `trazado` propio o con `generarTrazado: true` para que el CRUD lo genere automáticamente.");
+  if (ruta.op.description) {
+    lineas.push("");
+    lineas.push("**Reglas del contrato**");
+    lineas.push("");
+    lineas.push(recortar(ruta.op.description, 900));
+  }
+  const respuestas = Object.keys(ruta.op.responses || {}).sort();
+  if (respuestas.length) {
+    lineas.push("");
+    lineas.push(`**Respuestas documentadas:** ${respuestas.map((codigo) => `\`${codigo}\``).join(", ")}`);
+  }
+  return lineas.join("\n");
+}
+
 
 function itemDeRuta(ruta) {
   const { doc, metodo, op, url, rutaContrato, servicio, scopes } = ruta;
@@ -466,7 +513,7 @@ function itemDeRuta(ruta) {
       path: segmentos,
       query,
     },
-    description: descripcionDeRuta(ruta),
+    description: operacionId === "crearRuta" ? descripcionCrearRuta(ruta, false) : descripcionDeRuta(ruta),
   };
 
   if (body !== null) {
@@ -501,13 +548,48 @@ function itemDeRuta(ruta) {
     ? [{ listen: "test", script: { type: "text/javascript", exec: script } }]
     : undefined;
 
-  const nombre = `${metodoMayus} ${url} — ${recortar(op.summary || operacionId, 64)}${ruta.tipo === "alias" ? " (alias)" : ""}`;
+  const resumen = operacionId === "crearRuta" ? "Publica una ruta con trazado manual" : recortar(op.summary || operacionId, 64);
+  const nombre = `${metodoMayus} ${url} — ${resumen}${ruta.tipo === "alias" ? " (alias)" : ""}`;
   return {
     name: nombre,
     ...(evento ? { event: evento } : {}),
     request,
   };
 }
+
+// Segunda petición de POST /rutas: la publicación automática. Reutiliza el
+// ítem de la operación y cambia solo nombre, cuerpo, pruebas y descripción.
+function itemDeCrearRutaAutomatica(ruta) {
+  const base = itemDeRuta(ruta);
+  const script = [
+    ...scriptDeCaptura("crearRuta"),
+    'pm.test("Ruta creada o dependencia vial no disponible", () => pm.expect([201, 400, 401, 403, 422, 503]).to.include(pm.response.code));',
+  ];
+  return {
+    ...base,
+    name: `POST ${ruta.url} — Publica una ruta con trazado automático${ruta.tipo === "alias" ? " (alias)" : ""}`,
+    event: [{ listen: "test", script: { type: "text/javascript", exec: script } }],
+    request: {
+      ...base.request,
+      description: descripcionCrearRuta(ruta, true),
+      body: {
+        mode: "raw",
+        raw: JSON.stringify(CUERPOS.crearRutaAutomatica, null, 2),
+        options: { raw: { language: "json" } },
+      },
+    },
+  };
+}
+
+function itemsDeRuta(rutas) {
+  return rutas.flatMap((ruta) => {
+    if (ruta.metodo === "post" && ruta.op.operationId === "crearRuta") {
+      return [itemDeRuta(ruta), itemDeCrearRutaAutomatica(ruta)];
+    }
+    return [itemDeRuta(ruta)];
+  });
+}
+
 
 function rutaBase(doc, servicio, rutaContrato, metodo, op, tipo, sintetica = false) {
   const scopes = sintetica ? [] : scopesDe(doc, servicio, rutaContrato, metodo, op);
@@ -569,7 +651,7 @@ function itemDeToken(nombre, variable, clientId, clientSecret, scope = "") {
         "",
         variable === "token"
           ? "Usa las credenciales del cliente demo (`clientId=usr-01`, `clientSecret` = `DEMO_SECRET`)."
-          : "Usa las credenciales del cliente de servicio `rutas-crud` (`rutasCrudClientSecret` = `RUTAS_CRUD_SECRET`). Solo lo necesita `POST /rutas-mid/interno/trazados`.",
+          : "Usa las credenciales del cliente de servicio `rutas-crud` (`rutasCrudClientSecret` = `RUTAS_CRUD_SECRET`). Solo hace falta para probar `POST /rutas-mid/interno/trazados` por separado: al publicar con `generarTrazado: true`, el CRUD obtiene su propio token.",
         "",
         ...(scope ? ["**Alcance solicitado:** " + scope + ".", ""] : []),
         "**Respuestas documentadas:** `200`, `400` (`invalid_scope`), `401` (`invalid_client`).",
@@ -783,24 +865,41 @@ const totalPrefijadas = [...prefijadas.values()].reduce((n, rutas) => n + rutas.
 const totalAlias = [...alias.values()].reduce((n, rutas) => n + rutas.length, 0);
 const totalInternas = internas.length;
 const totalRutasLocales = totalPrefijadas + totalAlias + 2;
+// POST /rutas se repite en la carpeta prefijada y en los alias para mostrar
+// las dos formas de publicar: trazado manual y generación automática.
+const variantesCreacion = incluirAlias ? 2 : 1;
+const totalPeticionesPrincipales = totalRutasLocales + 3 + variantesCreacion;
+const totalPeticiones = totalPeticionesPrincipales + 1 + totalInternas;
 
 // ---------------------------------------------------------------------------
 // Colección
 // ---------------------------------------------------------------------------
 
-const carpetasServicio = [...prefijadas.entries()].map(([nombre, rutas], indice) => ({
-  name: `${String(indice + 1).padStart(2, "0")}. ${TITULOS[nombre] || nombre}`,
-  description: `Rutas con prefijo \`/${nombre}\` del gateway. ${rutas.length} peticiones.`,
-  item: rutas.map(itemDeRuta),
-}));
+const carpetasServicio = [...prefijadas.entries()].map(([nombre, rutas], indice) => {
+  const peticiones = rutas.length + (rutas.some((r) => r.metodo === "post" && r.op.operationId === "crearRuta") ? 1 : 0);
+  const nota = nombre === "rutas-crud"
+    ? " `POST /rutas` aparece dos veces para documentar la publicación con `trazado` manual y con `generarTrazado: true`."
+    : "";
+  return {
+    name: `${String(indice + 1).padStart(2, "0")}. ${TITULOS[nombre] || nombre}`,
+    description: `Rutas con prefijo \`/${nombre}\` del gateway. ${peticiones} peticiones.${nota}`,
+    item: itemsDeRuta(rutas),
+  };
+});
 
 const carpetasAlias = [...alias.entries()]
   .filter(([, rutas]) => rutas.length > 0)
-  .map(([nombre, rutas]) => ({
-    name: TITULOS[nombre] || nombre,
-    description: `${rutas.length} alias sin prefijo. Solo existen con la configuración local del gateway (\`--runtime\`).`,
-    item: rutas.map(itemDeRuta),
-  }));
+  .map(([nombre, rutas]) => {
+    const peticiones = rutas.length + (rutas.some((r) => r.metodo === "post" && r.op.operationId === "crearRuta") ? 1 : 0);
+    const description = nombre === "rutas-crud"
+      ? `${rutas.length} rutas sin prefijo en ${peticiones} peticiones. Solo existen con la configuración local del gateway (\`--runtime\`). \`POST /rutas\` también tiene las dos variantes de creación.`
+      : `${rutas.length} alias sin prefijo. Solo existen con la configuración local del gateway (\`--runtime\`).`;
+    return {
+      name: TITULOS[nombre] || nombre,
+      description,
+      item: itemsDeRuta(rutas),
+    };
+  });
 
 const preRequest = [
   "// Fechas relativas para que las búsquedas y la creación de rutas funcionen hoy.",
@@ -845,7 +944,12 @@ const coleccion = {
     description: [
       "Colección para recorrer **todas las rutas posibles del gateway** del clúster Súbete (KrakenD).",
       "",
-      `Cubre ${totalPrefijadas} rutas prefijadas (${servicios.length} contratos, más las dos rutas de salud de Reservas; la operación de trazados se cuenta aparte en la carpeta 98), ${totalAlias} alias locales del modo \`--runtime\`, \`POST /token\` y \`GET /__health\`: **${totalRutasLocales} rutas únicas**. La colección tiene ${totalRutasLocales + 3} peticiones principales (las ${totalRutasLocales} rutas más 3 comprobaciones negativas) y 2 peticiones opcionales en la carpeta 98: **${totalRutasLocales + 5} peticiones** en total.`,
+      `Cubre ${totalPrefijadas} rutas prefijadas (${servicios.length} contratos, más las dos rutas de salud de Reservas; la operación de trazados se cuenta aparte en la carpeta 98), ${totalAlias} alias locales del modo \`--runtime\`, \`POST /token\` y \`GET /__health\`: **${totalRutasLocales} rutas únicas** (más la interna de la carpeta 98). La colección tiene ${totalPeticionesPrincipales} peticiones principales (las ${totalRutasLocales} rutas, ${variantesCreacion} variantes de creación y 3 comprobaciones negativas) y 2 peticiones opcionales en la carpeta 98: **${totalPeticiones} peticiones** en total.`,
+      "",
+      "### Publicar una ruta: dos modos",
+      "- **Con trazado propio:** envía `trazado` (un `LineString`) y omite `generarTrazado`, o envíalo en `false`.",
+      "- **Con trazado automático:** omite `trazado` y envía `generarTrazado: true`. El CRUD pide un token de servicio al emisor (`rutas-crud`, alcance `rutas:trazados`) y llama al MID por KrakenD; el MID genera el `LineString` con openrouteservice.",
+      "- Cada carpeta de Rutas incluye las dos variantes de `POST /rutas` (prefijada y alias). Sin `ORS_API_KEY` el modo automático responde `503`; un trayecto imposible responde `422`.",
       "",
       "### Cómo usarla",
       "1. Importa `trip-forge-gateway.postman_collection.json` y `trip-forge-gateway-local.postman_environment.json`.",
@@ -857,7 +961,7 @@ const coleccion = {
       "- `{{gatewayUrl}}` por defecto es `http://127.0.0.1:8080`; cámbialo si usas Azure u otro host.",
       "- Las rutas protegidas usan `Authorization: Bearer {{token}}`; las públicas están en `noauth`.",
       "- Los alias de **07. Alias directos** solo existen con la configuración local del gateway (`--runtime` o `configurar-local.js`). En la configuración base usa la ruta prefijada equivalente.",
-      "- `POST /rutas-mid/interno/trazados` exige `rutas:trazados`; ejecuta el **token de servicio** de la carpeta 98. Compose requiere que el cliente rutas-crud tenga configurado RUTAS_CRUD_SECRET.",
+      "- `POST /rutas-mid/interno/trazados` es la operación interna: el CRUD pide el alcance `rutas:trazados` al emisor y la usa al publicar con `generarTrazado: true`; la carpeta 98 permite probarla por separado con el cliente `rutas-crud` (`RUTAS_CRUD_SECRET`).",
       "- El `404` propio de KrakenD es texto plano (`404 page not found`); el de un servicio puede traer JSON o su propio HTML.",
       "",
       "La colección se genera desde los contratos con `npm run generar` en esta carpeta; `npm run verificar` comprueba la cobertura contra los mismos contratos.",
@@ -910,9 +1014,9 @@ const coleccion = {
     {
       name: "98. Trazados con token de servicio",
       description: [
-        "Operación interna de trazados, protegida por el alcance `rutas:trazados`. Usa las credenciales del cliente rutas-crud.",
+        "Operación interna de trazados. El cliente `rutas-crud` pide el alcance `rutas:trazados` al emisor y la llama con ese token.",
         "",
-        "El generador del repositorio del clúster (`generar-config.js --runtime`) sí las publica. Si despliegas con esa configuración, ejecuta el token de servicio y esta carpeta; en local es normal recibir `401` en el token y `404` en la ruta.",
+        "No hace falta ejecutar esta carpeta para el flujo normal: al publicar una ruta con `generarTrazado: true`, el CRUD pide su propio token al emisor y llama a esta operación por KrakenD. Úsala para probar el trazado aislado. En el compose local la ruta se publica y el cliente `rutas-crud` se registra con `RUTAS_CRUD_SECRET`; sin `ORS_API_KEY` la respuesta es `503`.",
       ].join("\n"),
       item: [
         itemDeToken("POST /token — Token de servicio (rutas:trazados)", "tokenTrazados", "rutasCrudClientId", "rutasCrudClientSecret", "rutas:trazados"),
@@ -954,20 +1058,26 @@ const entorno = {
 
 function fila(ruta) {
   const metodo = ruta.metodo.toUpperCase();
-  const alcance = ruta.scopes.length ? ruta.scopes.map((s) => `\`${s}\``).join(", ") : "pública";
+  const alcance = ruta.scopes.length
+    ? ruta.scopes.map((s) => `\`${s}\``).join(", ")
+    : ruta.rutaContrato.startsWith("/interno/")
+      ? "token de servicio"
+      : "pública";
   return `| \`${metodo}\` | \`${ruta.url}\` | ${alcance} |`;
 }
 
 const lineasInventario = [
   "# Rutas del gateway",
   "",
-  `Generado desde \`${(path.relative(process.cwd(), contratosDir) || contratosDir).split(path.sep).join("/")}\` con las reglas de \`configurar-local.js\` (rutas prefijadas y alias). La operación interna se lista aparte con las reglas de \`generar-config.js --runtime\`.`,
+  `Generado desde \`${(path.relative(process.cwd(), contratosDir) || contratosDir).split(path.sep).join("/")}\` con las reglas de \`configurar-local.js\` (rutas prefijadas y alias). La operación interna se lista aparte: la configuración local la publica y \`generar-config.js --runtime\` la omite.`,
   "",
   `- **${totalPrefijadas}** rutas prefijadas (incluye las dos rutas de salud de Reservas que agrega el generador; la operación de trazados se cuenta aparte en la carpeta 98).`,
   `- **${totalAlias}** alias sin prefijo del modo local.`,
   "- **2** rutas propias del gateway: `POST /token` y `GET /__health`.",
-  `- **${totalRutasLocales} rutas locales únicas** en total.`,
-  `- **${totalInternas}** ruta interna opcional (\`/interno/\`), disponible solo en despliegues cuyo gateway la publica.`,
+  `- **${totalRutasLocales} rutas locales principales** en total (sin la interna).`,
+  `- **${totalInternas}** ruta interna (\`/interno/\`), publicada por la configuración local y omitida por \`generar-config.js --runtime\`.`,
+  "",
+  "La colección repite `POST /rutas-crud/rutas` y `POST /rutas` (alias) para documentar las dos formas de publicar: con `trazado` manual o con `generarTrazado: true` para que lo genere el CRUD. El inventario cuenta rutas únicas, no peticiones.",
   "",
   "## Rutas prefijadas",
   "",
@@ -990,9 +1100,9 @@ const lineasInventario = [
   "| `POST` | `/token` | pública |",
   "| `GET` | `/__health` | pública |",
   "",
-  "## Ruta interna (opcional, no expuesta en el compose local)",
+  "## Ruta interna (opcional)",
   "",
-  "KrakenD publica solo `POST /rutas-mid/interno/trazados` entre las operaciones internas y exige `rutas:trazados`. La colección la deja en la carpeta **98. Trazados con token de servicio**.",
+  "KrakenD publica solo `POST /rutas-mid/interno/trazados` entre las operaciones internas. El cliente `rutas-crud` pide el alcance `rutas:trazados` al emisor y llama a la operación con ese token. La configuración local (`configurar-local.js`) la registra y el emisor local incluye al cliente `rutas-crud` con `RUTAS_CRUD_SECRET`. La configuración de despliegue con `--runtime` la omite: si el CRUD del clúster usa `GATEWAY_URL`, el gateway debe publicarla para que `generarTrazado` funcione. La colección la deja en la carpeta **98. Trazados con token de servicio**.",
   "",
   "| Método | Ruta | Alcance |",
   "| --- | --- | --- |",
@@ -1016,4 +1126,4 @@ console.log(`Rutas prefijadas: ${totalPrefijadas}`);
 console.log(`Alias: ${totalAlias}`);
 console.log(`Rutas locales únicas: ${totalRutasLocales}`);
 console.log(`Rutas internas opcionales: ${totalInternas}`);
-console.log(`Peticiones en la colección: ${totalRutasLocales + 3 + totalInternas + 1}`);
+console.log(`Peticiones en la colección: ${totalPeticiones}`);

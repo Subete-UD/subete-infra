@@ -115,8 +115,8 @@ if (variablesFaltantes.length) process.exitCode = 1;
 if (nombresDuplicados) process.exitCode = 1;
 
 if (duplicadas.length) {
-  console.warn("\nRutas con más de una petición (se esperaba solo POST /rutas):");
-  for (const r of duplicadas) console.warn(`  - ${r}`);
+  console.warn("\nVariantes de creación:");
+  for (const r of duplicadas) console.warn(`  - ${r} (se esperaba: trazado manual + generarTrazado)`);
 }
 
 if (process.exitCode) {
