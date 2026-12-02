@@ -38,7 +38,7 @@ El detalle está en [`RUTAS.md`](RUTAS.md). La colección incluye, además, los 
 | `05. Reservas CRUD` | 9 |
 | `06. Reservas MID` | 4 |
 | `07. Alias directos (gateway --runtime)` | 28, en subcarpetas por servicio |
-| `98. Rutas internas (solo despliegue)` | 2, opcionales |
+| `98. Trazados con token de servicio` | 2, opcionales |
 | `99. Comprobaciones` | 3 |
 
 ## Importar y ejecutar
@@ -114,7 +114,7 @@ La colección directa de Rutas usa su propio entorno: `crudUrl`, `midUrl`, `clus
 4. **03. Perfiles y calificaciones → POST /perfiles**. Captura `{{perfilId}}`; luego consulta, edita, desactiva y lista calificaciones.
 5. **05. Reservas CRUD → POST /reservas**. Captura `{{reservaId}}`; luego consulta, cambia estado, confirma y cancela.
 6. **06. Reservas MID → POST /reservar-cupo**. Ejercita el flujo de negocio completo de Reservas.
-7. **98. Rutas internas (solo despliegue) → POST /interno/trazados**. Es opcional: el compose local omite esa ruta y el cliente `rutas-crud` no está registrado, así que recibirás `404`/`401`. En un despliegue cuyo gateway publique `/interno/`, ejecuta antes su **token de servicio**; el token demo no tiene `rutas:trazados` y recibirá 403.
+7. En **98. Trazados con token de servicio**, define `rutasCrudClientSecret` en tu entorno de Postman con el secreto registrado para `rutas-crud`. Ejecuta **POST /token — Token de servicio (rutas:trazados)** y luego **POST /rutas-mid/interno/trazados**. La primera petición guarda el JWT en `tokenTrazados`.
 
 ## Comprobaciones negativas
 
@@ -126,7 +126,7 @@ La carpeta `99. Comprobaciones` no forma parte del inventario de rutas. Sirve pa
 
 ## Probar el trazado de openrouteservice
 
-El MID es quien llama a openrouteservice, en `POST /interno/trazados`. En el compose local el gateway no publica `/interno/` y el CRUD llama al MID directamente; por eso la prueba aislada se hace contra el puerto del MID:
+El MID es quien llama a openrouteservice, en `POST /interno/trazados`. El flujo del CRUD pasa por KrakenD. Para una prueba aislada del MID puedes llamar al puerto local del servicio:
 
 ```powershell
 # Desde subete-infra. Lee el secreto sin imprimirlo.
@@ -146,7 +146,7 @@ Sin `ORS_API_KEY` el MID responde `503 dependencia_no_disponible` con `detalle.s
 docker compose --env-file .env.cluster -f compose.yaml -f compose.local.yaml up -d --no-deps --force-recreate rutas-mid
 ```
 
-Con clave, un trayecto válido responde `200` con un `LineString` en coordenadas `[longitud, latitud]`; uno sin ruta responde `422`. El flujo normal de negocio es `POST /rutas` con `generarTrazado: true` y sin `trazado`: el CRUD pide la geometría al MID y la guarda. La ruta interna por el gateway (`/rutas-mid/interno/trazados`) solo existe en despliegues cuyo gateway la publique y exige el alcance `rutas:trazados`; en local está en la carpeta opcional **98** y da `404`.
+Con clave, un trayecto válido responde `200` con un `LineString` en coordenadas `[longitud, latitud]`; uno sin ruta responde `422`. El flujo normal de negocio es `POST /rutas` con `generarTrazado: true` y sin `trazado`: el CRUD pide la geometría al MID y la guarda. La ruta interna por el gateway (`/rutas-mid/interno/trazados`) exige el alcance `rutas:trazados` y está en la carpeta **98**.
 
 ## Verificación con Newman
 

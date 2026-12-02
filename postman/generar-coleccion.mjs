@@ -388,7 +388,7 @@ function descripcionDeRuta(ruta) {
   }
   if (rutaContrato.startsWith("/interno/")) {
     lineas.push("");
-    lineas.push("Operación interna: el cliente debe tener el alcance `rutas:trazados`. Usa el token de servicio de la carpeta **98. Rutas internas (solo despliegue)**; el token demo normalmente responde 403. El compose local omite esta ruta y responde 404, que es el resultado esperado allí.");
+    lineas.push("Operación interna: el cliente debe tener el alcance `rutas:trazados`. Usa el token de servicio de la carpeta **98. Trazados con token de servicio**; el token demo normalmente responde 403. Compose usa el cliente rutas-crud configurado con RUTAS_CRUD_SECRET.");
   }
   if (op.summary) {
     lineas.push("");
@@ -494,7 +494,7 @@ function itemDeRuta(ruta) {
   }
   if (rutaContrato.startsWith("/interno/")) {
     script.push(
-      'pm.test("Ruta interna: 200 si el despliegue la expone, 404 si el compose local la omite", () => pm.expect([200, 401, 403, 404, 422, 503]).to.include(pm.response.code));',
+      'pm.test("Trazados: respuesta del MID tras autorizar el token de servicio", () => pm.expect([200, 422, 503]).to.include(pm.response.code));',
     );
   }
   const evento = script.length
@@ -526,7 +526,7 @@ function rutaBase(doc, servicio, rutaContrato, metodo, op, tipo, sintetica = fal
   };
 }
 
-function itemDeToken(nombre, variable, clientId, clientSecret, opcional = false) {
+function itemDeToken(nombre, variable, clientId, clientSecret, scope = "") {
   const body = {
     mode: "urlencoded",
     urlencoded: [
@@ -535,16 +535,15 @@ function itemDeToken(nombre, variable, clientId, clientSecret, opcional = false)
       { key: "client_secret", value: `{{${clientSecret}}}`, type: "text" },
     ],
   };
-  const script = opcional
-    ? [
-        "if (pm.response.code === 200) {",
-        "  const b = pm.response.json();",
-        `  pm.collectionVariables.set("${variable}", b.access_token);`,
-        `  pm.collectionVariables.set("${variable}ExpiraEn", String(Date.now() + (b.expires_in || 300) * 1000));`,
-        "}",
-        'pm.test("Token de servicio (200 si el cliente está registrado)", () => pm.expect([200, 401]).to.include(pm.response.code));',
-      ]
-    : scriptDeToken(variable);
+  const script = scriptDeToken(variable);
+  if (scope) {
+    body.urlencoded.push({ key: "scope", value: scope, type: "text" });
+    script.unshift(
+      `pm.collectionVariables.unset("${variable}");`,
+      `pm.collectionVariables.unset("${variable}ExpiraEn");`,
+      `pm.collectionVariables.unset("${variable}Scope");`,
+    );
+  }
   return {
     name: nombre,
     event: [
@@ -572,12 +571,7 @@ function itemDeToken(nombre, variable, clientId, clientSecret, opcional = false)
           ? "Usa las credenciales del cliente demo (`clientId=usr-01`, `clientSecret` = `DEMO_SECRET`)."
           : "Usa las credenciales del cliente de servicio `rutas-crud` (`rutasCrudClientSecret` = `RUTAS_CRUD_SECRET`). Solo lo necesita `POST /rutas-mid/interno/trazados`.",
         "",
-        ...(opcional
-          ? [
-              "**Opcional:** el compose local no registra al cliente `rutas-crud` ni expone la ruta interna. En ese caso responde `401` y se puede omitir esta carpeta.",
-              "",
-            ]
-          : []),
+        ...(scope ? ["**Alcance solicitado:** " + scope + ".", ""] : []),
         "**Respuestas documentadas:** `200`, `400` (`invalid_scope`), `401` (`invalid_client`).",
       ].join("\n"),
       auth: { type: "noauth" },
@@ -747,8 +741,7 @@ for (const servicio of servicios) {
       const op = item[metodo];
       const interna = rutaContrato.startsWith("/interno/");
       if (interna) {
-        // El compose local omite las rutas /interno/: el CRUD llama al MID
-        // directamente. La operación de trazados se conserva aparte para los
+        // La solicitud de trazados usa un JWT de servicio y se cuenta aparte.
         // despliegues cuyo gateway sí la expone.
         if (servicio.nombre === "rutas-mid" && rutaContrato === "/interno/trazados" && metodo === "post") {
           internas.push(rutaBase(servicio.doc, servicio.nombre, rutaContrato, metodo, op, "prefijada"));
@@ -852,7 +845,7 @@ const coleccion = {
     description: [
       "Colección para recorrer **todas las rutas posibles del gateway** del clúster Súbete (KrakenD).",
       "",
-      `Cubre ${totalPrefijadas} rutas prefijadas (${servicios.length} contratos, más las dos rutas de salud de Reservas; excluye la operación interna que el compose local no expone), ${totalAlias} alias locales del modo \`--runtime\`, \`POST /token\` y \`GET /__health\`: **${totalRutasLocales} rutas únicas**. La colección tiene ${totalRutasLocales + 3} peticiones principales (las ${totalRutasLocales} rutas más 3 comprobaciones negativas) y 2 peticiones opcionales en la carpeta 98: **${totalRutasLocales + 5} peticiones** en total.`,
+      `Cubre ${totalPrefijadas} rutas prefijadas (${servicios.length} contratos, más las dos rutas de salud de Reservas; la operación de trazados se cuenta aparte en la carpeta 98), ${totalAlias} alias locales del modo \`--runtime\`, \`POST /token\` y \`GET /__health\`: **${totalRutasLocales} rutas únicas**. La colección tiene ${totalRutasLocales + 3} peticiones principales (las ${totalRutasLocales} rutas más 3 comprobaciones negativas) y 2 peticiones opcionales en la carpeta 98: **${totalRutasLocales + 5} peticiones** en total.`,
       "",
       "### Cómo usarla",
       "1. Importa `trip-forge-gateway.postman_collection.json` y `trip-forge-gateway-local.postman_environment.json`.",
@@ -864,7 +857,7 @@ const coleccion = {
       "- `{{gatewayUrl}}` por defecto es `http://127.0.0.1:8080`; cámbialo si usas Azure u otro host.",
       "- Las rutas protegidas usan `Authorization: Bearer {{token}}`; las públicas están en `noauth`.",
       "- Los alias de **07. Alias directos** solo existen con la configuración local del gateway (`--runtime` o `configurar-local.js`). En la configuración base usa la ruta prefijada equivalente.",
-      "- `POST /rutas-mid/interno/trazados` exige `rutas:trazados`; ejecuta el **token de servicio** de la carpeta 98. El compose local no expone esa ruta: un 404 allí es esperado.",
+      "- `POST /rutas-mid/interno/trazados` exige `rutas:trazados`; ejecuta el **token de servicio** de la carpeta 98. Compose requiere que el cliente rutas-crud tenga configurado RUTAS_CRUD_SECRET.",
       "- El `404` propio de KrakenD es texto plano (`404 page not found`); el de un servicio puede traer JSON o su propio HTML.",
       "",
       "La colección se genera desde los contratos con `npm run generar` en esta carpeta; `npm run verificar` comprueba la cobertura contra los mismos contratos.",
@@ -915,14 +908,14 @@ const coleccion = {
       item: carpetasAlias,
     },
     {
-      name: "98. Rutas internas (solo despliegue)",
+      name: "98. Trazados con token de servicio",
       description: [
-        "Operaciones que el compose local **no** expone: `configurar-local.js` omite las rutas `/interno/` porque el CRUD de Rutas llama directamente al MID para generar trazados.",
+        "Operación interna de trazados, protegida por el alcance `rutas:trazados`. Usa las credenciales del cliente rutas-crud.",
         "",
         "El generador del repositorio del clúster (`generar-config.js --runtime`) sí las publica. Si despliegas con esa configuración, ejecuta el token de servicio y esta carpeta; en local es normal recibir `401` en el token y `404` en la ruta.",
       ].join("\n"),
       item: [
-        itemDeToken("POST /token — Token de servicio (rutas:trazados)", "tokenTrazados", "rutasCrudClientId", "rutasCrudClientSecret", true),
+        itemDeToken("POST /token — Token de servicio (rutas:trazados)", "tokenTrazados", "rutasCrudClientId", "rutasCrudClientSecret", "rutas:trazados"),
         ...internas.map(itemDeRuta),
       ],
     },
@@ -970,7 +963,7 @@ const lineasInventario = [
   "",
   `Generado desde \`${(path.relative(process.cwd(), contratosDir) || contratosDir).split(path.sep).join("/")}\` con las reglas de \`configurar-local.js\` (rutas prefijadas y alias). La operación interna se lista aparte con las reglas de \`generar-config.js --runtime\`.`,
   "",
-  `- **${totalPrefijadas}** rutas prefijadas (incluye las dos rutas de salud de Reservas que agrega el generador; excluye la operación interna que el compose local no expone).`,
+  `- **${totalPrefijadas}** rutas prefijadas (incluye las dos rutas de salud de Reservas que agrega el generador; la operación de trazados se cuenta aparte en la carpeta 98).`,
   `- **${totalAlias}** alias sin prefijo del modo local.`,
   "- **2** rutas propias del gateway: `POST /token` y `GET /__health`.",
   `- **${totalRutasLocales} rutas locales únicas** en total.`,
@@ -999,7 +992,7 @@ const lineasInventario = [
   "",
   "## Ruta interna (opcional, no expuesta en el compose local)",
   "",
-  "`configurar-local.js` omite las rutas `/interno/` porque el CRUD de Rutas llama directamente al MID para generar trazados. El generador `generar-config.js --runtime` del repositorio del clúster sí la publica; la colección la deja en la carpeta opcional **98. Rutas internas (solo despliegue)**.",
+  "KrakenD publica solo `POST /rutas-mid/interno/trazados` entre las operaciones internas y exige `rutas:trazados`. La colección la deja en la carpeta **98. Trazados con token de servicio**.",
   "",
   "| Método | Ruta | Alcance |",
   "| --- | --- | --- |",

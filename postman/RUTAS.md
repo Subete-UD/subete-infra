@@ -2,7 +2,7 @@
 
 Generado desde `../../Cluster-Subete-viajes-compartidos/contratos` con las reglas de `configurar-local.js` (rutas prefijadas y alias). La operación interna se lista aparte con las reglas de `generar-config.js --runtime`.
 
-- **34** rutas prefijadas (incluye las dos rutas de salud de Reservas que agrega el generador; excluye la operación interna que el compose local no expone).
+- **34** rutas prefijadas (incluye las dos rutas de salud de Reservas que agrega el generador; la operación de trazados se cuenta aparte en la carpeta 98).
 - **28** alias sin prefijo del modo local.
 - **2** rutas propias del gateway: `POST /token` y `GET /__health`.
 - **64 rutas locales únicas** en total.
@@ -91,7 +91,7 @@ El gateway base (sin `--runtime`) no expone estos alias. Cada uno equivale a la 
 
 ## Ruta interna (opcional, no expuesta en el compose local)
 
-`configurar-local.js` omite las rutas `/interno/` porque el CRUD de Rutas llama directamente al MID para generar trazados. El generador `generar-config.js --runtime` del repositorio del clúster sí la publica; la colección la deja en la carpeta opcional **98. Rutas internas (solo despliegue)**.
+KrakenD publica solo `POST /rutas-mid/interno/trazados` entre las operaciones internas y exige `rutas:trazados`. La colección la deja en la carpeta **98. Trazados con token de servicio**.
 
 | Método | Ruta | Alcance |
 | --- | --- | --- |

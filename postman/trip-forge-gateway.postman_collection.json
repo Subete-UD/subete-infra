@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "b9f4f6a1-5a7e-4f4e-9d1a-6f5c3b2a1d10",
     "name": "Súbete — Gateway del clúster",
-    "description": "Colección para recorrer **todas las rutas posibles del gateway** del clúster Súbete (KrakenD).\n\nCubre 34 rutas prefijadas (6 contratos, más las dos rutas de salud de Reservas; excluye la operación interna que el compose local no expone), 28 alias locales del modo `--runtime`, `POST /token` y `GET /__health`: **64 rutas únicas**. La colección tiene 67 peticiones principales (las 64 rutas más 3 comprobaciones negativas) y 2 peticiones opcionales en la carpeta 98: **69 peticiones** en total.\n\n### Cómo usarla\n1. Importa `trip-forge-gateway.postman_collection.json` y `trip-forge-gateway-local.postman_environment.json`.\n2. Selecciona el entorno **Súbete — Gateway local** y cambia `clientSecret` por el valor de `DEMO_SECRET` de tu `.env.cluster`.\n3. Ejecuta **00. Gateway y autenticación → POST /token**. El script guarda el JWT en `{{token}}`.\n4. Recorre las carpetas de servicios. Las peticiones de creación capturan `{{rutaId}}`, `{{perfilId}}`, `{{reservaId}}` e `{{idOperacion}}` para las siguientes.\n\n### Convenciones\n- `{{gatewayUrl}}` por defecto es `http://127.0.0.1:8080`; cámbialo si usas Azure u otro host.\n- Las rutas protegidas usan `Authorization: Bearer {{token}}`; las públicas están en `noauth`.\n- Los alias de **07. Alias directos** solo existen con la configuración local del gateway (`--runtime` o `configurar-local.js`). En la configuración base usa la ruta prefijada equivalente.\n- `POST /rutas-mid/interno/trazados` exige `rutas:trazados`; ejecuta el **token de servicio** de la carpeta 98. El compose local no expone esa ruta: un 404 allí es esperado.\n- El `404` propio de KrakenD es texto plano (`404 page not found`); el de un servicio puede traer JSON o su propio HTML.\n\nLa colección se genera desde los contratos con `npm run generar` en esta carpeta; `npm run verificar` comprueba la cobertura contra los mismos contratos.",
+    "description": "Colección para recorrer **todas las rutas posibles del gateway** del clúster Súbete (KrakenD).\n\nCubre 34 rutas prefijadas (6 contratos, más las dos rutas de salud de Reservas; la operación de trazados se cuenta aparte en la carpeta 98), 28 alias locales del modo `--runtime`, `POST /token` y `GET /__health`: **64 rutas únicas**. La colección tiene 67 peticiones principales (las 64 rutas más 3 comprobaciones negativas) y 2 peticiones opcionales en la carpeta 98: **69 peticiones** en total.\n\n### Cómo usarla\n1. Importa `trip-forge-gateway.postman_collection.json` y `trip-forge-gateway-local.postman_environment.json`.\n2. Selecciona el entorno **Súbete — Gateway local** y cambia `clientSecret` por el valor de `DEMO_SECRET` de tu `.env.cluster`.\n3. Ejecuta **00. Gateway y autenticación → POST /token**. El script guarda el JWT en `{{token}}`.\n4. Recorre las carpetas de servicios. Las peticiones de creación capturan `{{rutaId}}`, `{{perfilId}}`, `{{reservaId}}` e `{{idOperacion}}` para las siguientes.\n\n### Convenciones\n- `{{gatewayUrl}}` por defecto es `http://127.0.0.1:8080`; cámbialo si usas Azure u otro host.\n- Las rutas protegidas usan `Authorization: Bearer {{token}}`; las públicas están en `noauth`.\n- Los alias de **07. Alias directos** solo existen con la configuración local del gateway (`--runtime` o `configurar-local.js`). En la configuración base usa la ruta prefijada equivalente.\n- `POST /rutas-mid/interno/trazados` exige `rutas:trazados`; ejecuta el **token de servicio** de la carpeta 98. Compose requiere que el cliente rutas-crud tenga configurado RUTAS_CRUD_SECRET.\n- El `404` propio de KrakenD es texto plano (`404 page not found`); el de un servicio puede traer JSON o su propio HTML.\n\nLa colección se genera desde los contratos con `npm run generar` en esta carpeta; `npm run verificar` comprueba la cobertura contra los mismos contratos.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -2641,8 +2641,8 @@
       ]
     },
     {
-      "name": "98. Rutas internas (solo despliegue)",
-      "description": "Operaciones que el compose local **no** expone: `configurar-local.js` omite las rutas `/interno/` porque el CRUD de Rutas llama directamente al MID para generar trazados.\n\nEl generador del repositorio del clúster (`generar-config.js --runtime`) sí las publica. Si despliegas con esa configuración, ejecuta el token de servicio y esta carpeta; en local es normal recibir `401` en el token y `404` en la ruta.",
+      "name": "98. Trazados con token de servicio",
+      "description": "Operación interna de trazados, protegida por el alcance `rutas:trazados`. Usa las credenciales del cliente rutas-crud.\n\nEl generador del repositorio del clúster (`generar-config.js --runtime`) sí las publica. Si despliegas con esa configuración, ejecuta el token de servicio y esta carpeta; en local es normal recibir `401` en el token y `404` en la ruta.",
       "item": [
         {
           "name": "POST /token — Token de servicio (rutas:trazados)",
@@ -2652,12 +2652,16 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "pm.collectionVariables.unset(\"tokenTrazados\");",
+                  "pm.collectionVariables.unset(\"tokenTrazadosExpiraEn\");",
+                  "pm.collectionVariables.unset(\"tokenTrazadosScope\");",
                   "if (pm.response.code === 200) {",
                   "  const b = pm.response.json();",
                   "  pm.collectionVariables.set(\"tokenTrazados\", b.access_token);",
                   "  pm.collectionVariables.set(\"tokenTrazadosExpiraEn\", String(Date.now() + (b.expires_in || 300) * 1000));",
+                  "  pm.collectionVariables.set(\"tokenTrazadosScope\", b.scope || \"\");",
                   "}",
-                  "pm.test(\"Token de servicio (200 si el cliente está registrado)\", () => pm.expect([200, 401]).to.include(pm.response.code));"
+                  "pm.test(\"Token recibido\", () => pm.response.to.have.status(200));"
                 ]
               }
             }
@@ -2688,6 +2692,11 @@
                   "key": "client_secret",
                   "value": "{{rutasCrudClientSecret}}",
                   "type": "text"
+                },
+                {
+                  "key": "scope",
+                  "value": "rutas:trazados",
+                  "type": "text"
                 }
               ]
             },
@@ -2700,7 +2709,7 @@
                 "token"
               ]
             },
-            "description": "Pide un JWT con el flujo **Client Credentials** (`grant_type=client_credentials`).\n\nAl responder 200, el script guarda `access_token` en `{{tokenTrazados}}` para las operaciones internas.\n\nUsa las credenciales del cliente de servicio `rutas-crud` (`rutasCrudClientSecret` = `RUTAS_CRUD_SECRET`). Solo lo necesita `POST /rutas-mid/interno/trazados`.\n\n**Opcional:** el compose local no registra al cliente `rutas-crud` ni expone la ruta interna. En ese caso responde `401` y se puede omitir esta carpeta.\n\n**Respuestas documentadas:** `200`, `400` (`invalid_scope`), `401` (`invalid_client`).",
+            "description": "Pide un JWT con el flujo **Client Credentials** (`grant_type=client_credentials`).\n\nAl responder 200, el script guarda `access_token` en `{{tokenTrazados}}` para las operaciones internas.\n\nUsa las credenciales del cliente de servicio `rutas-crud` (`rutasCrudClientSecret` = `RUTAS_CRUD_SECRET`). Solo lo necesita `POST /rutas-mid/interno/trazados`.\n\n**Alcance solicitado:** rutas:trazados.\n\n**Respuestas documentadas:** `200`, `400` (`invalid_scope`), `401` (`invalid_client`).",
             "auth": {
               "type": "noauth"
             }
@@ -2714,7 +2723,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Ruta interna: 200 si el despliegue la expone, 404 si el compose local la omite\", () => pm.expect([200, 401, 403, 404, 422, 503]).to.include(pm.response.code));"
+                  "pm.test(\"Trazados: respuesta del MID tras autorizar el token de servicio\", () => pm.expect([200, 422, 503]).to.include(pm.response.code));"
                 ]
               }
             }
@@ -2740,7 +2749,7 @@
               ],
               "query": []
             },
-            "description": "**Ruta del gateway:** `POST /rutas-mid/interno/trazados`\n**Servicio:** `rutas-mid` · **Operación:** `generarTrazadoVial`\n**Alcance:** `rutas:trazados`\n\nOperación interna: el cliente debe tener el alcance `rutas:trazados`. Usa el token de servicio de la carpeta **98. Rutas internas (solo despliegue)**; el token demo normalmente responde 403. El compose local omite esta ruta y responde 404, que es el resultado esperado allí.\n\n**Genera un LineString vial para el CRUD**\n\nOperación interna del CRUD. El gateway valida el alcance\n`rutas:trazados` e inyecta `X-Gateway-Secret` hacia el MID.\nRecibe extremos GeoJSON [longitud, latitud]. El CRUD valida el trazado\nantes de guardarlo. Una caída del proveedor sin caché devuelve 503\ny un trayecto imposible devuelve 422.\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `422`, `503`",
+            "description": "**Ruta del gateway:** `POST /rutas-mid/interno/trazados`\n**Servicio:** `rutas-mid` · **Operación:** `generarTrazadoVial`\n**Alcance:** `rutas:trazados`\n\nOperación interna: el cliente debe tener el alcance `rutas:trazados`. Usa el token de servicio de la carpeta **98. Trazados con token de servicio**; el token demo normalmente responde 403. Compose usa el cliente rutas-crud configurado con RUTAS_CRUD_SECRET.\n\n**Genera un LineString vial para el CRUD**\n\nOperación interna del CRUD. KrakenD exige el alcance rutas:trazados. Recibe extremos GeoJSON [longitud, latitud]. El CRUD valida el trazado antes de guardarlo. Una caída del proveedor sin caché devuelve 503; un trayecto imposible devuelve 422.\n\n**Respuestas documentadas:** `200`, `400`, `401`, `403`, `422`, `503`",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"origen\": {\n    \"type\": \"Point\",\n    \"coordinates\": [\n      -74.0645,\n      4.6486\n    ]\n  },\n  \"destino\": {\n    \"type\": \"Point\",\n    \"coordinates\": [\n      -74.0415,\n      4.7012\n    ]\n  }\n}",
